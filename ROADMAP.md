@@ -3,7 +3,11 @@
 ## Para vos, que clonás el repo
 **Las tareas pendientes de este roadmap te tocan a vos.**
 
-1. Prepará el proyecto con los pasos del [README](README.md) y comprobá que el visor abra.
+Si trabajás con un asistente de IA, abrilo en la carpeta del repo y pedile:
+> Leé AGENTS.md y ROADMAP.md. Preparar el proyecto, verificar que todo ande y seguir el roadmap
+> en orden, mostrándome la salida de cada prueba.
+
+1. Prepará el proyecto con los pasos del [README](README.md), corré `sh verificar.sh` (ver [AGENTS.md](AGENTS.md)) y comprobá que el visor abra.
 2. Hacé las tareas en el orden de este archivo, empezando por el Paso 0.
 3. Probá cada una con su "Listo cuando" y recién entonces marcá la casilla.
 4. Subí los cambios al repo a medida que termines cada tarea, y dejá anotado cómo funciona

@@ -1,0 +1,65 @@
+#!/bin/sh
+# Verifica el TPI ya levantado (base, analisis, servicios OGC, visor y alta por WFS-T).
+# Uso: sh verificar.sh   (con sudo si Docker lo pide). Sale con 1 si algo falla.
+# No prueba la interfaz del visor: eso se hace en el navegador (ver AGENTS.md).
+cd "$(dirname "$0")/docker" || exit 1
+GS=http://127.0.0.1:8080/geoserver
+MARCA="VERIFICAR-$$"
+fallas=0
+
+sql() { docker compose exec -T postgis psql -U gis -d ign -Atc "$1" 2>&1; }
+igual() { # descripcion esperado obtenido
+  if [ "$2" = "$3" ]; then echo "OK     $1: $3"
+  else echo "FALLA  $1: esperaba '$2', obtuve '$3'"; fallas=$((fallas+1)); fi
+}
+contiene() { # descripcion patron texto
+  if printf '%s' "$3" | grep -q "$2"; then echo "OK     $1"
+  else echo "FALLA  $1: no aparece '$2'"; fallas=$((fallas+1)); fi
+}
+
+echo "== Base y analisis"
+igual "tablas del IGN" 47 "$(sql "select count(*) from geometry_columns where f_table_schema='ign' and f_table_name<>'observaciones'")"
+vacias=0
+for t in $(sql "select f_table_name from geometry_columns where f_table_schema='ign' and f_table_name<>'observaciones'"); do
+  [ "$(sql "select exists(select 1 from ign.\"$t\")")" = t ] || vacias=$((vacias+1))
+done
+igual "tablas del IGN vacias" 0 "$vacias"
+igual "km de la RN11 en Chaco" 172.4 "$(sql "select round((st_length(geom::geography)/1000)::numeric,1) from analisis.r11_chaco")"
+igual "puentes sobre la traza" 21 "$(sql "select count(*) from analisis.r11_puentes")"
+pob() { sql "select sum(l.canthab) from ign.localidades l join analisis.r11_buffers b on st_intersects(b.geom,l.geom) where l.provincia='Chaco' and b.franja='$1'"; }
+igual "habitantes de Chaco, 0-10 km" 360983 "$(pob '0-10 km')"
+igual "habitantes de Chaco, 10-20 km" 26080 "$(pob '10-20 km')"
+
+echo "== GeoServer"
+wms=$(curl -sf "$GS/wms?service=WMS&version=1.1.1&request=GetCapabilities")
+wfs=$(curl -sf "$GS/wfs?service=WFS&version=2.0.0&request=GetCapabilities")
+for c in provincias red_vial localidades puente_red_vial_puntos curso_de_agua_hid espejo_de_agua_hid r11_chaco r11_buffers observaciones; do
+  contiene "WMS publica $c" "<Name>tpi:$c</Name>" "$wms"
+  contiene "WFS publica $c" "<Name>tpi:$c</Name>" "$wfs"
+done
+echo "INFO   capas publicadas por WFS en tpi: $(printf '%s' "$wfs" | grep -o '<Name>tpi:[a-z0-9_]*</Name>' | sort -u | wc -l | tr -d ' ')"
+
+mapa=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$GS/tpi/wms?service=WMS&version=1.1.1&request=GetMap&layers=tpi:r11_chaco&srs=EPSG:4326&bbox=-60,-28,-58,-26&width=200&height=200&format=image/png&styles=")
+igual "WMS GetMap devuelve imagen" "200 image/png" "$mapa"
+info=$(curl -sf "$GS/tpi/wms?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=tpi:puente_red_vial_puntos&query_layers=tpi:puente_red_vial_puntos&srs=EPSG:4326&bbox=-59.01949,-27.43203,-58.99949,-27.41203&width=101&height=101&x=50&y=50&styles=&info_format=application/json&buffer=8")
+contiene "WMS GetFeatureInfo encuentra el puente del Rio Negro" '"id":"puente_red_vial_puntos' "$info"
+rect=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:localidades --data-urlencode outputFormat=application/json \
+  --data-urlencode "cql_filter=BBOX(geom,-59.1,-27.5,-58.9,-27.3,'EPSG:4326')")
+contiene "WFS por rectangulo encuentra Resistencia" 'Resistencia' "$rect"
+
+echo "== Visor"
+for f in "" app.js style.css lib/ol.js; do
+  igual "visor /$f" 200 "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8081/$f")"
+done
+
+echo "== Alta por WFS-T (crea una fila de prueba y la borra)"
+xml="<wfs:Transaction service=\"WFS\" version=\"1.1.0\" xmlns:wfs=\"http://www.opengis.net/wfs\" xmlns:gml=\"http://www.opengis.net/gml\" xmlns:tpi=\"http://tpi\"><wfs:Insert><tpi:observaciones><tpi:nombre>$MARCA</tpi:nombre><tpi:geom><gml:Point srsName=\"EPSG:4326\"><gml:pos>-59 -27.4</gml:pos></gml:Point></tpi:geom></tpi:observaciones></wfs:Insert></wfs:Transaction>"
+resp=$(curl -s -X POST -H 'Content-Type: text/xml' --data "$xml" "$GS/wfs")
+contiene "WFS-T Insert responde 1 insertado" 'totalInserted>1<' "$resp"
+igual "la fila quedo en PostGIS" 1 "$(sql "select count(*) from ign.observaciones where nombre='$MARCA'")"
+sql "delete from ign.observaciones where nombre='$MARCA'" >/dev/null
+igual "fila de prueba borrada" 0 "$(sql "select count(*) from ign.observaciones where nombre='$MARCA'")"
+
+echo
+if [ "$fallas" -eq 0 ]; then echo "RESULTADO: TODO OK"; else echo "RESULTADO: $fallas FALLA(S)"; exit 1; fi

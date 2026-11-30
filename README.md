@@ -24,8 +24,13 @@ Si la base está vacía: `docker compose cp ../cargar_capas.sh qgis:/tmp/ && doc
     docker compose cp ../mapa/generar_mapa.py qgis:/tmp/ && docker compose exec qgis python3 /tmp/generar_mapa.py /salida
     docker compose cp ../mapa/figuras.py qgis:/tmp/ && docker compose exec qgis python3 /tmp/figuras.py
 
-## Limpieza total al terminar
-    docker compose --profile tools down -v --rmi all
-    docker builder prune -f
-    sudo systemctl stop docker        # se había iniciado a mano, no está habilitado al arranque
-    rm -rf ../datos                   # shapefiles descomprimidos (1,1 GB)
+## Verificar
+    sh verificar.sh               # tiene que terminar en "RESULTADO: TODO OK"
+
+La interfaz se prueba en el navegador: ver [AGENTS.md](AGENTS.md).
+
+## Parar o borrar
+Desde `docker/`:
+
+    docker compose --profile tools stop       # para y conserva la base
+    docker compose --profile tools down -v    # BORRA la base, incluidas las observaciones cargadas
