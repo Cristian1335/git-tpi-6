@@ -38,6 +38,49 @@ pub analisis r11_chaco "Ruta Nacional 11 en Chaco" tpi_r11
 pub analisis r11_buffers "Áreas de influencia (10 y 20 km)" tpi_buffers
 pub ign observaciones "Observaciones (editable)" tpi_observaciones
 
+# Resto de las 47 capas del IGN
+pub ign pais_lim "País (límite nacional)" tpi_ign_poligono
+pub ign ejido "Ejidos urbanos" tpi_ign_poligono
+pub ign isla "Islas" tpi_ign_poligono
+pub ign limite_politico_administrativo_lim "Límites político-administrativos" tpi_ign_linea
+pub ign vias_secundarias "Vías secundarias" tpi_ign_linea
+pub ign red_ferroviaria "Red ferroviaria" tpi_ign_linea
+pub ign edificios_ferroviarios "Edificios ferroviarios" tpi_ign_edif
+pub ign infraestructura_aeroportuaria_punto "Infraestructura aeroportuaria" tpi_ign_punto
+pub ign estructuras_portuarias "Estructuras portuarias" tpi_ign_punto
+pub ign obra_portuaria "Obras portuarias" tpi_ign_punto
+pub ign salvado_de_obstaculo "Salvado de obstáculo" tpi_ign_punto
+pub ign sealizaciones "Señalizaciones" tpi_ign_punto
+pub ign marcas_y_seales "Marcas y señales" tpi_ign_punto
+pub ign infraestructura_hidro "Infraestructura hidrográfica" tpi_ign_punto
+pub ign muro_embalse "Muros de embalse" tpi_ign_linea
+pub ign edificio_de_salud_ips "Edificios de salud" tpi_ign_edif
+pub ign edif_educacion "Edificios de educación" tpi_ign_edif
+pub ign edificio_de_seguridad_ips "Edificios de seguridad" tpi_ign_edif
+pub ign edificio_publico_ips "Edificios públicos" tpi_ign_edif
+pub ign edif_religiosos "Edificios religiosos" tpi_ign_edif
+pub ign edif_depor_y_esparcimiento "Deporte y esparcimiento" tpi_ign_edif
+pub ign edif_construcciones_turisticas "Construcciones turísticas" tpi_ign_edif
+pub ign otras_edificaciones "Otras edificaciones" tpi_ign_edif
+pub ign complejo_de_energia_ene "Complejos de energía" tpi_ign_punto
+pub ign lneas_de_conduccin_ene "Líneas de conducción eléctrica" tpi_ign_linea
+pub ign obra_de_comunicacin "Obras de comunicación" tpi_ign_punto
+pub ign actividades_agropecuarias "Actividades agropecuarias" tpi_ign_punto
+pub ign actividades_economicas "Actividades económicas" tpi_ign_punto
+pub ign curvas_de_nivel "Curvas de nivel" tpi_ign_relieve
+pub ign puntos_de_alturas_topograficas "Alturas topográficas" tpi_ign_punto
+pub ign puntos_del_terreno "Puntos del terreno" tpi_ign_punto
+pub ign sue_congelado "Suelo congelado" tpi_ign_poligono
+pub ign sue_consolidado "Suelo consolidado" tpi_ign_poligono
+pub ign sue_costero "Suelo costero" tpi_ign_poligono
+pub ign sue_hidromorfologico "Suelo hidromorfológico" tpi_ign_poligono
+pub ign sue_no_consolidado "Suelo no consolidado" tpi_ign_poligono
+pub ign veg_arborea "Vegetación arbórea" tpi_ign_veg
+pub ign veg_arbustiva "Vegetación arbustiva" tpi_ign_veg
+pub ign veg_cultivos "Cultivos" tpi_ign_veg
+pub ign veg_hidrofila "Vegetación hidrófila" tpi_ign_veg
+pub ign veg_suelo_desnudo "Suelo desnudo" tpi_ign_veg
+
 # WFS transaccional (insertar features desde la app web)
 curl -s $A $J -X PUT $GS/services/wfs/workspaces/tpi/settings -d '{"wfs":{"serviceLevel":"TRANSACTIONAL","enabled":true}}' -o /dev/null -w "wfs-t: %{http_code}\n"
 

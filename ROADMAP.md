@@ -33,7 +33,7 @@ El punto a) se expone; b) y c) se entregan.
 ## Mejoras del punto a)
 El profesor pidió sumar funciones. Hacerlas en este orden y probar cada una antes de seguir.
 
-- [ ] **1. Todas las capas.** Publicar las 47 del IGN y agruparlas por tema, con filtro por nombre.
+- [x] **1. Todas las capas.** Publicar las 47 del IGN y agruparlas por tema, con filtro por nombre.
       **Listo cuando:** WMS y WFS GetCapabilities listan las 47 y el panel permite usarlas.
 - [ ] **2. Elegir capa a consultar.** Una capa o todas las visibles.
       **Listo cuando:** con una capa elegida, punto y rectángulo devuelven solo esa.

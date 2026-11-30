@@ -12,14 +12,25 @@ button.on{background:var(--ac);border-color:var(--ac);color:#fff}
 main{flex:1;display:flex;min-height:0}
 #panel{width:330px;max-width:42vw;overflow:auto;background:var(--pan);border-right:1px solid var(--ln);padding:10px 12px}
 h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:12px 0 6px}
-#capas{list-style:none;margin:0;padding:0}
-#capas li{border-bottom:1px solid var(--ln);padding:5px 0}
+#filtro-capas{width:100%;margin:4px 0 8px;padding:6px 8px;font:inherit;font-size:13px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--tx)}
+#capas{margin:0;padding:0}
+.tema{border:1px solid var(--ln);border-radius:6px;margin:6px 0;background:var(--bg)}
+.tema>summary{cursor:pointer;padding:6px 8px;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:6px;list-style:none}
+.tema>summary::-webkit-details-marker{display:none}
+.tema>summary::before{content:'▸';font-size:11px;color:var(--mut);margin-right:4px}
+.tema[open]>summary::before{content:'▾'}
+.tema .t-nom{flex:1}
+.tema .t-cnt{font-size:11px;font-weight:400;color:var(--mut)}
+.tema ul{list-style:none;margin:0;padding:0 8px 4px;background:var(--pan);border-top:1px solid var(--ln);border-radius:0 0 6px 6px}
+.tema li{border-bottom:1px solid var(--ln);padding:5px 0}
+.tema li:last-child{border-bottom:0}
 #capas .fila{display:flex;align-items:center;gap:6px}
-#capas .fila label{flex:1;cursor:pointer}
+#capas .fila label{flex:1;cursor:pointer;font-size:13px}
 #capas .leyb{padding:1px 6px;font-size:12px}
 #capas .ley{display:none;padding:6px 0 2px 22px}
 #capas .ley.open{display:block}
 #capas .ley img{max-width:100%}
+.oculto{display:none!important}
 .base{display:block;padding:4px 0}
 #mapa{flex:1;min-width:0;position:relative}
 footer{display:flex;gap:18px;padding:5px 16px;background:var(--pan);border-top:1px solid var(--ln);color:var(--mut);font-size:12px}

@@ -5,23 +5,75 @@
   const OWS = GS + '/ows';
   const WS = 'tpi';
 
-  // orden de dibujo: de abajo hacia arriba
+  const TEMAS = [
+    { id: 'analisis', titulo: 'Análisis RN 11 y edición', open: true },
+    { id: 'transporte', titulo: 'Transporte y vialidad', open: true },
+    { id: 'hidrografia', titulo: 'Hidrografía', open: true },
+    { id: 'limites', titulo: 'Límites y localidades', open: true },
+    { id: 'infra', titulo: 'Edificaciones e infraestructura', open: false },
+    { id: 'relieve', titulo: 'Relieve y suelos', open: false },
+    { id: 'vegetacion', titulo: 'Vegetación y cobertura', open: false },
+  ];
+
+  // orden de dibujo: de abajo hacia arriba (polígonos -> líneas -> puntos)
   const CAPAS = [
-    { id: 'provincias', titulo: 'Provincias', on: true },
-    { id: 'espejo_de_agua_hid', titulo: 'Espejos de agua', on: true },
-    { id: 'curso_de_agua_hid', titulo: 'Cursos de agua', on: true },
-    { id: 'r11_buffers', titulo: 'Áreas de influencia RN11 (10 y 20 km)', on: false },
-    { id: 'red_vial', titulo: 'Red vial', on: true },
-    { id: 'r11_chaco', titulo: 'Ruta Nacional 11 (Chaco)', on: true },
-    { id: 'localidades', titulo: 'Localidades', on: true },
-    { id: 'puente_red_vial_puntos', titulo: 'Puentes', on: true },
-    { id: 'observaciones', titulo: 'Observaciones (editable)', on: true },
+    { id: 'pais_lim', titulo: 'País (límite nacional)', tema: 'limites', on: false },
+    { id: 'provincias', titulo: 'Provincias', tema: 'limites', on: true },
+    { id: 'sue_congelado', titulo: 'Suelo congelado', tema: 'relieve', on: false },
+    { id: 'sue_consolidado', titulo: 'Suelo consolidado', tema: 'relieve', on: false },
+    { id: 'sue_costero', titulo: 'Suelo costero', tema: 'relieve', on: false },
+    { id: 'sue_hidromorfologico', titulo: 'Suelo hidromorfológico', tema: 'relieve', on: false },
+    { id: 'sue_no_consolidado', titulo: 'Suelo no consolidado', tema: 'relieve', on: false },
+    { id: 'veg_arborea', titulo: 'Vegetación arbórea', tema: 'vegetacion', on: false },
+    { id: 'veg_arbustiva', titulo: 'Vegetación arbustiva', tema: 'vegetacion', on: false },
+    { id: 'veg_cultivos', titulo: 'Cultivos', tema: 'vegetacion', on: false },
+    { id: 'veg_hidrofila', titulo: 'Vegetación hidrófila', tema: 'vegetacion', on: false },
+    { id: 'veg_suelo_desnudo', titulo: 'Suelo desnudo', tema: 'vegetacion', on: false },
+    { id: 'isla', titulo: 'Islas', tema: 'hidrografia', on: false },
+    { id: 'ejido', titulo: 'Ejidos urbanos', tema: 'limites', on: false },
+    { id: 'espejo_de_agua_hid', titulo: 'Espejos de agua', tema: 'hidrografia', on: true },
+    { id: 'r11_buffers', titulo: 'Áreas de influencia RN11 (10 y 20 km)', tema: 'analisis', on: false },
+    { id: 'curvas_de_nivel', titulo: 'Curvas de nivel', tema: 'relieve', on: false },
+    { id: 'curso_de_agua_hid', titulo: 'Cursos de agua', tema: 'hidrografia', on: true },
+    { id: 'muro_embalse', titulo: 'Muros de embalse', tema: 'hidrografia', on: false },
+    { id: 'limite_politico_administrativo_lim', titulo: 'Límites político-administrativos', tema: 'limites', on: false },
+    { id: 'lneas_de_conduccin_ene', titulo: 'Líneas de conducción eléctrica', tema: 'infra', on: false },
+    { id: 'vias_secundarias', titulo: 'Vías secundarias', tema: 'transporte', on: false },
+    { id: 'red_ferroviaria', titulo: 'Red ferroviaria', tema: 'transporte', on: false },
+    { id: 'red_vial', titulo: 'Red vial', tema: 'transporte', on: true },
+    { id: 'r11_chaco', titulo: 'Ruta Nacional 11 (Chaco)', tema: 'analisis', on: true },
+    { id: 'puntos_del_terreno', titulo: 'Puntos del terreno', tema: 'relieve', on: false },
+    { id: 'puntos_de_alturas_topograficas', titulo: 'Alturas topográficas', tema: 'relieve', on: false },
+    { id: 'actividades_agropecuarias', titulo: 'Actividades agropecuarias', tema: 'infra', on: false },
+    { id: 'actividades_economicas', titulo: 'Actividades económicas', tema: 'infra', on: false },
+    { id: 'complejo_de_energia_ene', titulo: 'Complejos de energía', tema: 'infra', on: false },
+    { id: 'obra_de_comunicacin', titulo: 'Obras de comunicación', tema: 'infra', on: false },
+    { id: 'otras_edificaciones', titulo: 'Otras edificaciones', tema: 'infra', on: false },
+    { id: 'edif_construcciones_turisticas', titulo: 'Construcciones turísticas', tema: 'infra', on: false },
+    { id: 'edif_depor_y_esparcimiento', titulo: 'Deporte y esparcimiento', tema: 'infra', on: false },
+    { id: 'edif_religiosos', titulo: 'Edificios religiosos', tema: 'infra', on: false },
+    { id: 'edificio_publico_ips', titulo: 'Edificios públicos', tema: 'infra', on: false },
+    { id: 'edificio_de_seguridad_ips', titulo: 'Edificios de seguridad', tema: 'infra', on: false },
+    { id: 'edif_educacion', titulo: 'Edificios de educación', tema: 'infra', on: false },
+    { id: 'edificio_de_salud_ips', titulo: 'Edificios de salud', tema: 'infra', on: false },
+    { id: 'infraestructura_hidro', titulo: 'Infraestructura hidrográfica', tema: 'hidrografia', on: false },
+    { id: 'marcas_y_seales', titulo: 'Marcas y señales', tema: 'transporte', on: false },
+    { id: 'sealizaciones', titulo: 'Señalizaciones', tema: 'transporte', on: false },
+    { id: 'salvado_de_obstaculo', titulo: 'Salvado de obstáculo', tema: 'transporte', on: false },
+    { id: 'obra_portuaria', titulo: 'Obras portuarias', tema: 'transporte', on: false },
+    { id: 'estructuras_portuarias', titulo: 'Estructuras portuarias', tema: 'transporte', on: false },
+    { id: 'infraestructura_aeroportuaria_punto', titulo: 'Infraestructura aeroportuaria', tema: 'transporte', on: false },
+    { id: 'edificios_ferroviarios', titulo: 'Edificios ferroviarios', tema: 'transporte', on: false },
+    { id: 'localidades', titulo: 'Localidades', tema: 'limites', on: true },
+    { id: 'puente_red_vial_puntos', titulo: 'Puentes', tema: 'transporte', on: true },
+    { id: 'observaciones', titulo: 'Observaciones (editable)', tema: 'analisis', on: true },
   ];
   const OCULTAR = /^(igds_|cell_name|rotation|group$|geom$|gid$|fuente|operador|dataset|fclass|responsabl|cargo|progreso|t_act|coord$|sp$|datum|ac$|signo|escala$|precisi)/i;
 
   const $ = (s) => document.querySelector(s);
   const msg = (t) => { $('#msg').textContent = t || ''; };
   const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   // ---- mapa ----
   const base = new ol.layer.Tile({ source: new ol.source.OSM(), opacity: 0.6 });
@@ -56,21 +108,66 @@
 
   map.getView().fit(ol.proj.transformExtent([-62.8, -29.2, -57.8, -24.2], 'EPSG:4326', view.getProjection()), { size: map.getSize() });
 
-  // ---- panel de capas + leyenda ----
-  const ul = $('#capas');
-  [...CAPAS].reverse().forEach((c) => {
-    const li = document.createElement('li');
-    li.innerHTML = `<div class="fila"><input type="checkbox" id="c-${c.id}" ${c.on ? 'checked' : ''}>
-      <label for="c-${c.id}">${esc(c.titulo)}</label><button class="leyb" title="Mostrar la leyenda">Leyenda</button></div>
-      <div class="ley"></div>`;
-    ul.appendChild(li);
-    li.querySelector('input').addEventListener('change', (e) => { capas[c.id].setVisible(e.target.checked); });
-    const ley = li.querySelector('.ley');
-    li.querySelector('.leyb').addEventListener('click', () => {
-      ley.classList.toggle('open');
-      if (ley.classList.contains('open')) refrescarLeyenda(c.id, ley);
+  // ---- panel de capas agrupadas por tema + filtro + leyenda ----
+  const contCapas = $('#capas');
+  const gruposDom = [];
+  function actualizarContadores() {
+    gruposDom.forEach(({ det, items }) => {
+      const act = items.filter((it) => capas[it.capa.id].getVisible()).length;
+      det.querySelector('.t-cnt').textContent = `${act}/${items.length}`;
     });
+  }
+  TEMAS.forEach((t) => {
+    const lista = [...CAPAS].reverse().filter((c) => c.tema === t.id);
+    if (!lista.length) return;
+    const det = document.createElement('details');
+    det.className = 'tema';
+    det.open = !!t.open;
+    det.dataset.defOpen = t.open ? '1' : '';
+    det.innerHTML = `<summary><span class="t-nom">${esc(t.titulo)}</span><span class="t-cnt"></span></summary><ul></ul>`;
+    const ul = det.querySelector('ul');
+    const items = [];
+    lista.forEach((c) => {
+      const li = document.createElement('li');
+      li.dataset.id = c.id;
+      li.dataset.busq = norm(`${c.titulo} ${c.id} ${t.titulo}`);
+      li.innerHTML = `<div class="fila"><input type="checkbox" id="c-${c.id}" ${c.on ? 'checked' : ''}>
+        <label for="c-${c.id}">${esc(c.titulo)}</label><button class="leyb" title="Mostrar la leyenda">Leyenda</button></div>
+        <div class="ley"></div>`;
+      ul.appendChild(li);
+      li.querySelector('input').addEventListener('change', (e) => {
+        capas[c.id].setVisible(e.target.checked);
+        actualizarContadores();
+      });
+      const ley = li.querySelector('.ley');
+      li.querySelector('.leyb').addEventListener('click', () => {
+        ley.classList.toggle('open');
+        if (ley.classList.contains('open')) refrescarLeyenda(c.id, ley);
+      });
+      items.push({ capa: c, li });
+    });
+    contCapas.appendChild(det);
+    gruposDom.push({ tema: t, det, items });
   });
+  actualizarContadores();
+
+  const filtroCapas = $('#filtro-capas');
+  if (filtroCapas) {
+    filtroCapas.addEventListener('input', () => {
+      const q = norm(filtroCapas.value.trim());
+      gruposDom.forEach(({ det, items }) => {
+        let visibles = 0;
+        items.forEach(({ li }) => {
+          const ok = !q || li.dataset.busq.includes(q);
+          li.classList.toggle('oculto', !ok);
+          if (ok) visibles++;
+        });
+        det.classList.toggle('oculto', visibles === 0);
+        det.open = q ? visibles > 0 : det.dataset.defOpen === '1';
+      });
+    });
+  }
+
   function urlLeyenda(id) {
     const res = view.getResolution();
     const escala = Math.round(res * 96 / 0.0254 * Math.cos(ol.proj.toLonLat(view.getCenter())[1] * Math.PI / 180));
@@ -78,8 +175,9 @@
       `&legend_options=fontAntiAliasing:true;forceLabels:on&scale=${escala}`;
   }
   function refrescarLeyenda(id, cont) { cont.innerHTML = `<img alt="Leyenda de ${esc(id)}" src="${urlLeyenda(id)}">`; }
-  view.on('change:resolution', () => document.querySelectorAll('#capas .ley.open').forEach((el, i) => {
-    const li = el.closest('li'); const id = CAPAS.find((c) => li.querySelector('label').textContent === c.titulo).id; refrescarLeyenda(id, el);
+  view.on('change:resolution', () => document.querySelectorAll('#capas .ley.open').forEach((el) => {
+    const li = el.closest('li');
+    if (li && li.dataset.id) refrescarLeyenda(li.dataset.id, el);
   }));
   $('#chk-base').addEventListener('change', (e) => base.setVisible(e.target.checked));
 
@@ -238,12 +336,12 @@
     try {
       const r = await fetch(`${GS}/wfs`, { method: 'POST', headers: { 'Content-Type': 'text/xml' }, body: xml });
       const t = await r.text();
-      if (r.ok && /totalInserted>1</.test(t)) { msg('Elemento guardado en PostGIS'); capas.observaciones.setVisible(true); $('#c-observaciones').checked = true; capas.observaciones.getSource().refresh(); }
+      if (r.ok && /totalInserted>1</.test(t)) { msg('Elemento guardado en PostGIS'); capas.observaciones.setVisible(true); $('#c-observaciones').checked = true; actualizarContadores(); capas.observaciones.getSource().refresh(); }
       else { msg('Error al guardar'); console.error(t); }
     } catch (err) { msg('Error de red al guardar'); console.error(err); }
     nuevo = null;
   });
 
   activar('nav');
-  window.__tpi = { map, view, capas };
+  window.__tpi = { map, view, capas, CAPAS, TEMAS };
 })();

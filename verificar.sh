@@ -37,7 +37,22 @@ for c in provincias red_vial localidades puente_red_vial_puntos curso_de_agua_hi
   contiene "WMS publica $c" "<Name>tpi:$c</Name>" "$wms"
   contiene "WFS publica $c" "<Name>tpi:$c</Name>" "$wfs"
 done
+faltan_wms=0
+faltan_wfs=0
+for t in $(sql "select f_table_name from geometry_columns where f_table_schema='ign' and f_table_name<>'observaciones'"); do
+  printf '%s' "$wms" | grep -q "<Name>tpi:$t</Name>" || faltan_wms=$((faltan_wms+1))
+  printf '%s' "$wfs" | grep -q "<Name>tpi:$t</Name>" || faltan_wfs=$((faltan_wfs+1))
+done
+igual "capas IGN faltantes en WMS (de 47)" 0 "$faltan_wms"
+igual "capas IGN faltantes en WFS (de 47)" 0 "$faltan_wfs"
 echo "INFO   capas publicadas por WFS en tpi: $(printf '%s' "$wfs" | grep -o '<Name>tpi:[a-z0-9_]*</Name>' | sort -u | wc -l | tr -d ' ')"
+
+for c in edif_educacion red_ferroviaria ejido; do
+  ley=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$GS/tpi/wms?service=WMS&version=1.1.0&request=GetLegendGraphic&format=image/png&layer=tpi:$c")
+  igual "WMS GetLegendGraphic $c" "200 image/png" "$ley"
+  gf=$(curl -sf "$GS/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=tpi:$c&count=1&outputFormat=application/json")
+  contiene "WFS GetFeature $c devuelve feature" '"type":"Feature"' "$gf"
+done
 
 mapa=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$GS/tpi/wms?service=WMS&version=1.1.1&request=GetMap&layers=tpi:r11_chaco&srs=EPSG:4326&bbox=-60,-28,-58,-26&width=200&height=200&format=image/png&styles=")
 igual "WMS GetMap devuelve imagen" "200 image/png" "$mapa"
