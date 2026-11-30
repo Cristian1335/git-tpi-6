@@ -211,6 +211,26 @@
   botones.forEach((b) => b.addEventListener('click', () => activar(b.dataset.tool)));
   $('#limpiar').addEventListener('click', () => { sel.clear(); med.clear(); $('#res').innerHTML = '<p class="hint">Sin resultados.</p>'; document.querySelectorAll('.medida').forEach((e) => e.remove()); msg(''); });
 
+  // ---- selector de capa a consultar ----
+  const selConsulta = $('#capa-consulta');
+  if (selConsulta) {
+    selConsulta.add(new Option('Todas las visibles', '__visibles__'));
+    TEMAS.forEach((t) => {
+      const lista = [...CAPAS].reverse().filter((c) => c.tema === t.id);
+      if (!lista.length) return;
+      const og = document.createElement('optgroup');
+      og.label = t.titulo;
+      lista.forEach((c) => og.appendChild(new Option(c.titulo, c.id)));
+      selConsulta.appendChild(og);
+    });
+  }
+  function capasAConsultar() {
+    const v = selConsulta ? selConsulta.value : '__visibles__';
+    if (!v || v === '__visibles__') return CAPAS.filter((c) => capas[c.id].getVisible());
+    const c = CAPAS.find((x) => x.id === v);
+    return c ? [c] : [];
+  }
+
   // ---- consulta por punto (WMS GetFeatureInfo) ----
   function projDeGeoJSON(j, def) {
     const n = j && j.crs && j.crs.properties && j.crs.properties.name;
@@ -219,12 +239,12 @@
   }
   map.on('singleclick', async (ev) => {
     if (herramienta !== 'punto') return;
-    const visibles = CAPAS.filter((c) => capas[c.id].getVisible());
-    if (!visibles.length) { msg('No hay capas activas'); return; }
+    const objetivos = capasAConsultar();
+    if (!objetivos.length) { msg('No hay capas activas'); return; }
     sel.clear(); msg('Consultando…');
     const res = view.getResolution();
     const grupos = [];
-    await Promise.all(visibles.map(async (c) => {
+    await Promise.all(objetivos.map(async (c) => {
       const url = capas[c.id].getSource().getFeatureInfoUrl(ev.coordinate, res, view.getProjection(), { INFO_FORMAT: 'application/json', FEATURE_COUNT: 10, BUFFER: 8 });
       try {
         const j = await (await fetch(url)).json();
@@ -237,10 +257,11 @@
   // ---- consulta por rectángulo (WFS GetFeature + BBOX) ----
   async function consultaRect(geom) {
     const [x1, y1, x2, y2] = ol.proj.transformExtent(geom.getExtent(), view.getProjection(), 'EPSG:4326');
-    const visibles = CAPAS.filter((c) => capas[c.id].getVisible());
+    const objetivos = capasAConsultar();
+    if (!objetivos.length) { msg('No hay capas activas'); return; }
     sel.clear(); msg('Consultando…');
     const grupos = [];
-    await Promise.all(visibles.map(async (c) => {
+    await Promise.all(objetivos.map(async (c) => {
       const u = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:${c.id}&count=100&outputFormat=application/json` +
         `&srsName=EPSG:4326&cql_filter=${encodeURIComponent(`BBOX(geom,${x1},${y1},${x2},${y2},'EPSG:4326')`)}`;
       try {

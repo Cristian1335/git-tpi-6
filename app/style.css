@@ -31,6 +31,8 @@ h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)
 #capas .ley.open{display:block}
 #capas .ley img{max-width:100%}
 .oculto{display:none!important}
+.campo-consulta{display:block;margin:0 0 8px;font-size:12px;color:var(--mut)}
+.campo-consulta select{display:block;width:100%;margin-top:3px;padding:5px 8px;font:inherit;font-size:13px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--tx)}
 .base{display:block;padding:4px 0}
 #mapa{flex:1;min-width:0;position:relative}
 footer{display:flex;gap:18px;padding:5px 16px;background:var(--pan);border-top:1px solid var(--ln);color:var(--mut);font-size:12px}

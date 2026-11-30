@@ -61,6 +61,10 @@ contiene "WMS GetFeatureInfo encuentra el puente del Rio Negro" '"id":"puente_re
 info3857=$(curl -sf "$GS/tpi/wms?service=WMS&version=1.3.0&request=GetFeatureInfo&layers=tpi:puente_red_vial_puntos&query_layers=tpi:puente_red_vial_puntos&crs=EPSG:3857&bbox=-6569907,-3177290,-6567907,-3175290&width=101&height=101&i=50&j=50&styles=&info_format=application/json&buffer=15")
 contiene "WMS GetFeatureInfo en EPSG:3857 devuelve CRS 3857" 'EPSG::3857' "$info3857"
 contiene "visor usa CRS del GeoJSON en GetFeatureInfo" 'crs\.properties' "$(cat ../app/app.js)"
+contiene "visor tiene selector de capa a consultar" 'id="capa-consulta"' "$(cat ../app/index.html)"
+contiene "visor filtra capasAConsultar en punto y rectangulo" 'capasAConsultar' "$(cat ../app/app.js)"
+info_off=$(curl -sf "$GS/tpi/wms?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=tpi:r11_buffers&query_layers=tpi:r11_buffers&srs=EPSG:4326&bbox=-59.01949,-27.43203,-58.99949,-27.41203&width=101&height=101&x=50&y=50&styles=&info_format=application/json&buffer=8")
+contiene "WMS GetFeatureInfo funciona en capa apagada (r11_buffers)" '0-10 km' "$info_off"
 rect=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
   --data-urlencode typeNames=tpi:localidades --data-urlencode outputFormat=application/json \
   --data-urlencode "cql_filter=BBOX(geom,-59.1,-27.5,-58.9,-27.3,'EPSG:4326')")
