@@ -47,7 +47,7 @@ El profesor pidió sumar funciones. Hacerlas en este orden y probar cada una ant
       localidades, población y puentes.
       **Listo cuando:** tramo completo con 10 km da 360.983 hab. de Chaco; con 20 km, 387.063;
       hay 21 puentes; un tramo parcial no supera al completo.
-- [ ] **6. Recorrido de la RN11.** Marcador que recorre la ruta, muestra el km y avisa puentes
+- [x] **6. Recorrido de la RN11.** Marcador que recorre la ruta, muestra el km y avisa puentes
       y localidades.
       **Listo cuando:** llega a unos 172,4 km, avisa los 21 puentes y se puede pausar y salir.
 

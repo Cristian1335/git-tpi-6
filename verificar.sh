@@ -97,6 +97,12 @@ sim_p=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode vers
 pob_p=$(printf '%s' "$sim_p" | grep -o '"pob_chaco":[0-9]*' | head -n1 | cut -d: -f2)
 if [ -n "$pob_p" ] && [ "$pob_p" -le 360983 ]; then echo "OK     Simulador tramo parcial (50-100 km) no supera completo: $pob_p <= 360983"
 else echo "FALLA  Simulador tramo parcial: obtuve '$pob_p'"; fallas=$((fallas+1)); fi
+rec_lin=$(curl -sf "$GS/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=tpi:r11_linea&outputFormat=application/json")
+contiene "WFS r11_linea devuelve total_km (~172.4)" '"total_km":172\.' "$rec_lin"
+rec_hit=$(curl -sf "$GS/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=tpi:recorrido_hitos&outputFormat=application/json")
+pue_rec=$(printf '%s' "$rec_hit" | grep -o '"tipo":"Puente"' | wc -l | tr -d ' ')
+igual "WFS recorrido_hitos incluye los 21 puentes" 21 "$pue_rec"
+contiene "WFS recorrido_hitos incluye Resistencia" '"nombre":"Resistencia"' "$rec_hit"
 
 echo "== Visor"
 for f in "" app.js style.css lib/ol.js; do

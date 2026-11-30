@@ -108,10 +108,17 @@
       image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: '#0ea5e9' }), stroke: new ol.style.Stroke({ color: '#fff', width: 2 }) }),
     }),
   });
+  const recSrc = new ol.source.Vector();
+  const recLayer = new ol.layer.Vector({
+    source: recSrc,
+    style: new ol.style.Style({
+      image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: '#dc2626' }), stroke: new ol.style.Stroke({ color: '#ffffff', width: 3 }) }),
+    }),
+  });
   const view = new ol.View({ center: ol.proj.fromLonLat([-59.9, -26.6]), zoom: 7, minZoom: 3, maxZoom: 19 });
   const map = new ol.Map({
     target: 'mapa',
-    layers: [base, ...CAPAS.map((c) => capas[c.id]), selLayer, medLayer, editLayer],
+    layers: [base, ...CAPAS.map((c) => capas[c.id]), selLayer, medLayer, editLayer, recLayer],
     view,
     controls: ol.control.defaults.defaults().extend([new ol.control.ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 100 }), new ol.control.FullScreen()]),
   });
@@ -217,9 +224,13 @@
     if (t === 'agregar') { prepararAlta(); }
     const simSec = $('#sim-sec');
     if (simSec) simSec.classList.toggle('oculto', t !== 'simulador');
-    if (t === 'simulador') { map.getTargetElement().style.cursor = ''; }
+    const recSec = $('#rec-sec');
+    if (recSec) recSec.classList.toggle('oculto', t !== 'recorrido');
+    if (t !== 'recorrido' && typeof detenerRecorrido === 'function') detenerRecorrido(false);
+    if (t === 'simulador' || t === 'recorrido') { map.getTargetElement().style.cursor = ''; }
+    if (t === 'recorrido' && typeof prepararRecorrido === 'function') prepararRecorrido();
     if (interaccion) map.addInteraction(interaccion);
-    msg({ nav: '', punto: 'Hacé clic sobre el mapa', rect: 'Mantené apretado y arrastrá para dibujar el rectángulo', medir: 'Clic para cada vértice, doble clic para terminar', cercania: 'Hacé clic en el mapa para consultar cercanía en metros reales', simulador: 'Elegí el tramo de la RN 11 y el radio (1 a 50 km) y hacé clic en Simular obra', agregar: 'Elegí la geometría y dibujá' }[t]);
+    msg({ nav: '', punto: 'Hacé clic sobre el mapa', rect: 'Mantené apretado y arrastrá para dibujar el rectángulo', medir: 'Clic para cada vértice, doble clic para terminar', cercania: 'Hacé clic en el mapa para consultar cercanía en metros reales', simulador: 'Elegí el tramo de la RN 11 y el radio (1 a 50 km) y hacé clic en Simular obra', recorrido: 'Usá Iniciar / Pausar / Salir para recorrer la RN 11 de sur a norte', agregar: 'Elegí la geometría y dibujá' }[t]);
   }
   botones.forEach((b) => b.addEventListener('click', () => activar(b.dataset.tool)));
   $('#limpiar').addEventListener('click', () => { sel.clear(); med.clear(); limpiarEdicionGeom(); editando = null; $('#res').innerHTML = '<p class="hint">Sin resultados.</p>'; const rl = $('#res-loc'); if (rl) rl.innerHTML = ''; const sr = $('#sim-resumen'); if (sr) sr.innerHTML = ''; document.querySelectorAll('.medida').forEach((e) => e.remove()); msg(''); });
@@ -706,6 +717,168 @@
   }
   const btnSim = $('#btn-simular');
   if (btnSim) btnSim.addEventListener('click', simularObra);
+
+  // ---- recorrido animado de la RN 11 (sur -> norte) ----
+  let recDatos = null;
+  let recRaf = null;
+  let recCorriendo = false;
+  let recUltimoT = 0;
+  let recKm = 0;
+  let recMarcador = null;
+  let recAnunciados = new Set();
+  let recPue = 0;
+  let recLoc = 0;
+
+  async function prepararRecorrido() {
+    if (!recDatos) {
+      msg('Cargando traza y hitos de la RN 11…');
+      const uLin = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:r11_linea&outputFormat=application/json&srsName=EPSG:4326`;
+      const uHit = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:recorrido_hitos&outputFormat=application/json&srsName=EPSG:4326`;
+      try {
+        const [jLin, jHit] = await Promise.all([fetch(uLin).then((x) => x.json()), fetch(uHit).then((x) => x.json())]);
+        const fmt = new ol.format.GeoJSON();
+        const fLin = fmt.readFeatures(jLin, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
+        const fHit = fmt.readFeatures(jHit, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
+        if (!fLin.length) { msg('No se pudo cargar la traza RN 11'); return; }
+        const totalKm = Number(fLin[0].get('total_km')) || 172.4;
+        const hitos = fHit.map((f) => ({
+          id: f.get('id') || f.getId(),
+          tipo: f.get('tipo'),
+          nombre: f.get('nombre'),
+          detalle: f.get('detalle') || '',
+          km: Number(f.get('km') || 0),
+        })).sort((a, b) => a.km - b.km);
+        const totalPuentes = hitos.filter((h) => h.tipo === 'Puente').length;
+        recDatos = { linea: fLin[0].getGeometry(), totalKm, hitos, totalPuentes };
+        $('#rec-prog').max = totalKm.toFixed(1);
+      } catch (err) {
+        msg('Error al cargar el recorrido');
+        console.error(err);
+        return;
+      }
+    }
+    if (!recMarcador) reiniciarRecorrido();
+  }
+
+  function actualizarUiRecorrido() {
+    if (!recDatos) return;
+    const tot = recDatos.totalKm;
+    const frac = Math.max(0, Math.min(1, recKm / tot));
+    const coord = recDatos.linea.getCoordinateAt(frac);
+    if (!recMarcador) {
+      recMarcador = new ol.Feature(new ol.geom.Point(coord));
+      recSrc.clear();
+      recSrc.addFeature(recMarcador);
+    } else {
+      recMarcador.getGeometry().setCoordinates(coord);
+    }
+    if ($('#rec-seguir').checked && recCorriendo) view.setCenter(coord);
+    $('#rec-km').textContent = `${recKm.toFixed(1).replace('.', ',')} / ${tot.toFixed(1).replace('.', ',')} km`;
+    $('#rec-prog').value = recKm.toFixed(1);
+    const log = $('#rec-log');
+    recDatos.hitos.forEach((h) => {
+      if (recAnunciados.has(h.id)) return;
+      if (h.km <= recKm || frac >= 1) {
+        recAnunciados.add(h.id);
+        if (h.tipo === 'Puente') recPue++;
+        else recLoc++;
+        const esPue = h.tipo === 'Puente';
+        const txt = `km ${h.km.toFixed(1).replace('.', ',')} · ${h.tipo}: ${h.nombre}${h.detalle ? ' (' + h.detalle + ')' : ''}`;
+        $('#rec-aviso').textContent = txt;
+        const li = document.createElement('li');
+        li.innerHTML = `<span class="rec-tag ${esPue ? 'pue' : 'loc'}">${esPue ? 'Puente' : 'Loc.'}</span><span><strong>km ${h.km.toFixed(1).replace('.', ',')}</strong> ${esc(h.nombre)}${h.detalle ? ' · ' + esc(h.detalle) : ''}</span>`;
+        log.insertBefore(li, log.firstChild);
+      }
+    });
+    $('#rec-pue').textContent = `${recPue} / ${recDatos.totalPuentes}`;
+    $('#rec-loc').textContent = String(recLoc);
+  }
+
+  function reiniciarRecorrido() {
+    detenerRecorrido(false);
+    recKm = 0;
+    recAnunciados = new Set();
+    recPue = 0;
+    recLoc = 0;
+    $('#rec-log').innerHTML = '';
+    $('#rec-aviso').textContent = 'Listo para iniciar el recorrido desde el límite sur (km 0,0).';
+    $('#rec-play').textContent = 'Iniciar';
+    if (recDatos) {
+      actualizarUiRecorrido();
+      const c0 = recDatos.linea.getCoordinateAt(0);
+      view.cancelAnimations();
+      view.setCenter(c0);
+      if (view.getZoom() < 10) view.setZoom(10);
+    }
+  }
+
+  function detenerRecorrido(limpiarMarcador) {
+    recCorriendo = false;
+    if (recRaf) { cancelAnimationFrame(recRaf); recRaf = null; }
+    if (limpiarMarcador) {
+      recSrc.clear();
+      recMarcador = null;
+      recKm = 0;
+      recAnunciados = new Set();
+      recPue = 0; recLoc = 0;
+      const log = $('#rec-log'); if (log) log.innerHTML = '';
+    }
+    const btn = $('#rec-play');
+    if (btn && recDatos && recKm > 0 && recKm < recDatos.totalKm) btn.textContent = 'Reanudar';
+  }
+
+  function pasoRecorrido(ts) {
+    if (!recCorriendo || !recDatos) return;
+    const dt = recUltimoT ? Math.min(0.1, (ts - recUltimoT) / 1000) : 0;
+    recUltimoT = ts;
+    const vel = Number($('#rec-vel').value) || 25;
+    recKm = Math.min(recDatos.totalKm, recKm + vel * dt);
+    actualizarUiRecorrido();
+    if (recKm >= recDatos.totalKm) {
+      recCorriendo = false;
+      recRaf = null;
+      $('#rec-play').textContent = 'Volver a empezar';
+      msg(`Recorrido finalizado: ${recDatos.totalKm.toFixed(1).replace('.', ',')} km, ${recPue} puentes avisados`);
+      return;
+    }
+    recRaf = requestAnimationFrame(pasoRecorrido);
+  }
+
+  const btnRecPlay = $('#rec-play');
+  if (btnRecPlay) {
+    btnRecPlay.addEventListener('click', async () => {
+      if (!recDatos) await prepararRecorrido();
+      if (!recDatos) return;
+      if (recCorriendo) {
+        detenerRecorrido(false);
+        msg(`Recorrido en pausa (km ${recKm.toFixed(1).replace('.', ',')})`);
+      } else {
+        if (recKm >= recDatos.totalKm) reiniciarRecorrido();
+        recCorriendo = true;
+        recUltimoT = 0;
+        btnRecPlay.textContent = 'Pausar';
+        if (view.getZoom() < 10) view.setZoom(10);
+        msg('Recorriendo la RN 11 de sur a norte…');
+        recRaf = requestAnimationFrame(pasoRecorrido);
+      }
+    });
+  }
+  const btnRecReset = $('#rec-reset');
+  if (btnRecReset) btnRecReset.addEventListener('click', () => { reiniciarRecorrido(); msg('Recorrido reiniciado'); });
+  const btnRecSalir = $('#rec-salir');
+  if (btnRecSalir) btnRecSalir.addEventListener('click', () => { detenerRecorrido(true); activar('nav'); msg('Saliste del recorrido'); });
+  const recProg = $('#rec-prog');
+  if (recProg) {
+    recProg.addEventListener('input', () => {
+      if (!recDatos) return;
+      const nuevoKm = Number(recProg.value) || 0;
+      if (nuevoKm < recKm) {
+        recAnunciados = new Set(); recPue = 0; recLoc = 0; $('#rec-log').innerHTML = '';
+      }
+      recKm = nuevoKm;
+      actualizarUiRecorrido();
+    });
+  }
 
   activar('nav');
   window.__tpi = { map, view, capas, CAPAS, TEMAS };

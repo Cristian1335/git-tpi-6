@@ -35,6 +35,7 @@ pub ign puente_red_vial_puntos "Puentes" tpi_puentes
 pub ign curso_de_agua_hid "Cursos de agua" tpi_cursos_agua
 pub ign espejo_de_agua_hid "Espejos de agua" tpi_espejos_agua
 pub analisis r11_chaco "Ruta Nacional 11 en Chaco" tpi_r11
+pub analisis r11_linea "Ruta Nacional 11 ordenada (sur-norte)" tpi_r11
 pub analisis r11_buffers "Áreas de influencia (10 y 20 km)" tpi_buffers
 pub ign observaciones "Observaciones (editable)" tpi_observaciones
 
@@ -178,6 +179,26 @@ pub_vista analisis simulador_elementos '
         <parameter><name>desde_km</name><defaultValue>0</defaultValue><regexpValidator>^[0-9]+(\.[0-9]+)?$</regexpValidator></parameter>
         <parameter><name>hasta_km</name><defaultValue>172.4</defaultValue><regexpValidator>^[0-9]+(\.[0-9]+)?$</regexpValidator></parameter>
         <parameter><name>radio_km</name><defaultValue>10</defaultValue><regexpValidator>^([1-9]|[1-4][0-9]|50)$</regexpValidator></parameter>
+      </virtualTable>
+    </entry>
+  </metadata>
+</featureType>'
+
+pub_vista analisis recorrido_hitos '
+<featureType>
+  <name>recorrido_hitos</name>
+  <nativeName>recorrido_hitos</nativeName>
+  <title>Hitos del recorrido RN 11 (puentes y localidades)</title>
+  <srs>EPSG:4326</srs>
+  <enabled>true</enabled>
+  <metadata>
+    <entry key="JDBC_VIRTUAL_TABLE">
+      <virtualTable>
+        <name>recorrido_hitos</name>
+        <sql>with l0 as (select geom, total_km from analisis.r11_linea) select id, tipo, nombre, detalle, km, geom from (select &apos;pue_&apos; || p.gid as id, &apos;Puente&apos; as tipo, coalesce(p.curso_agua, &apos;Arroyo s/n&apos;) || &apos; (&apos; || coalesce(p.localidad_cercana, &apos;&apos;) || &apos;)&apos; as nombre, coalesce(p.material, &apos;&apos;) as detalle, round((st_linelocatepoint(l0.geom, p.geom) * l0.total_km)::numeric, 1) as km, p.geom::geometry(Point,4326) as geom from analisis.r11_puentes p, l0 union all select &apos;loc_&apos; || loc.gid as id, &apos;Localidad&apos; as tipo, loc.nombre, case when loc.canthab &gt; 0 then loc.canthab || &apos; hab.&apos; else &apos;Chaco&apos; end as detalle, round((st_linelocatepoint(l0.geom, st_pointonsurface(loc.geom)) * l0.total_km)::numeric, 1) as km, st_pointonsurface(loc.geom)::geometry(Point,4326) as geom from ign.localidades loc, l0 where loc.provincia = &apos;Chaco&apos; and st_dwithin(loc.geom::geography, l0.geom::geography, 10000)) u order by km asc, tipo desc</sql>
+        <escapeSql>false</escapeSql>
+        <keyColumn>id</keyColumn>
+        <geometry><name>geom</name><type>Point</type><srid>4326</srid></geometry>
       </virtualTable>
     </entry>
   </metadata>

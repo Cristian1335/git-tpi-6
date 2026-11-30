@@ -18,6 +18,7 @@
     <button data-tool="medir" title="Medir distancias">Medir</button>
     <button data-tool="cercania" title="Consultar cercanía en metros reales haciendo clic en el mapa">Cercanía</button>
     <button data-tool="simulador" title="Simular obra sobre un tramo de la RN 11">Simulador obra</button>
+    <button data-tool="recorrido" title="Recorrido animado de la RN 11 de sur a norte">Recorrido RN 11</button>
     <button data-tool="agregar" title="Agregar un elemento nuevo">Agregar elemento</button>
     <button id="limpiar" title="Limpiar selección y mediciones">Limpiar</button>
   </nav>
@@ -53,6 +54,27 @@
       </label>
       <button type="button" id="btn-simular" class="on sim-go">Simular obra</button>
       <div id="sim-resumen"></div>
+    </section>
+    <section id="rec-sec" class="oculto">
+      <h2>Recorrido de la RN 11 (sur → norte)</h2>
+      <div class="rec-top">
+        <strong id="rec-km">0,0 / 172,4 km</strong>
+        <select id="rec-vel" title="Velocidad del recorrido" aria-label="Velocidad">
+          <option value="12">1x</option>
+          <option value="25" selected>2x</option>
+          <option value="60">5x</option>
+        </select>
+      </div>
+      <input type="range" id="rec-prog" min="0" max="172.4" step="0.2" value="0" aria-label="Progreso del recorrido">
+      <div class="rec-btns">
+        <button type="button" id="rec-play" class="on">Iniciar</button>
+        <button type="button" id="rec-reset">Reiniciar</button>
+        <button type="button" id="rec-salir">Salir</button>
+      </div>
+      <label class="rec-seg"><input type="checkbox" id="rec-seguir" checked> Seguir marcador</label>
+      <div class="rec-cnt">Puentes avisados: <strong id="rec-pue">0 / 21</strong> · Localidades: <strong id="rec-loc">0</strong></div>
+      <div id="rec-aviso" class="hint">Listo para iniciar el recorrido.</div>
+      <ul id="rec-log"></ul>
     </section>
     <section>
       <h2>Capas</h2>
