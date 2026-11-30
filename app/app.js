@@ -1,0 +1,240 @@
+(() => {
+  'use strict';
+  const GS = 'http://127.0.0.1:8080/geoserver';
+  const WMS = GS + '/tpi/wms';
+  const OWS = GS + '/ows';
+  const WS = 'tpi';
+
+  // orden de dibujo: de abajo hacia arriba
+  const CAPAS = [
+    { id: 'provincias', titulo: 'Provincias', on: true },
+    { id: 'espejo_de_agua_hid', titulo: 'Espejos de agua', on: true },
+    { id: 'curso_de_agua_hid', titulo: 'Cursos de agua', on: true },
+    { id: 'r11_buffers', titulo: 'Áreas de influencia RN11 (10 y 20 km)', on: false },
+    { id: 'red_vial', titulo: 'Red vial', on: true },
+    { id: 'r11_chaco', titulo: 'Ruta Nacional 11 (Chaco)', on: true },
+    { id: 'localidades', titulo: 'Localidades', on: true },
+    { id: 'puente_red_vial_puntos', titulo: 'Puentes', on: true },
+    { id: 'observaciones', titulo: 'Observaciones (editable)', on: true },
+  ];
+  const OCULTAR = /^(igds_|cell_name|rotation|group$|geom$|gid$|fuente|operador|dataset|fclass|responsabl|cargo|progreso|t_act|coord$|sp$|datum|ac$|signo|escala$|precisi)/i;
+
+  const $ = (s) => document.querySelector(s);
+  const msg = (t) => { $('#msg').textContent = t || ''; };
+  const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // ---- mapa ----
+  const base = new ol.layer.Tile({ source: new ol.source.OSM(), opacity: 0.6 });
+  const capas = {};
+  CAPAS.forEach((c) => {
+    capas[c.id] = new ol.layer.Image({
+      visible: c.on,
+      source: new ol.source.ImageWMS({ url: WMS, params: { LAYERS: `${WS}:${c.id}`, TILED: false, FORMAT: 'image/png', TRANSPARENT: true }, ratio: 1.2, serverType: 'geoserver' }),
+    });
+  });
+  const sel = new ol.source.Vector();
+  const selLayer = new ol.layer.Vector({
+    source: sel,
+    style: new ol.style.Style({
+      stroke: new ol.style.Stroke({ color: '#ffd400', width: 4 }),
+      fill: new ol.style.Fill({ color: 'rgba(255,212,0,.25)' }),
+      image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: 'rgba(255,212,0,.5)' }), stroke: new ol.style.Stroke({ color: '#b38f00', width: 3 }) }),
+    }),
+  });
+  const med = new ol.source.Vector();
+  const medLayer = new ol.layer.Vector({
+    source: med,
+    style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#c2185b', width: 3, lineDash: [8, 6] }), image: new ol.style.Circle({ radius: 4, fill: new ol.style.Fill({ color: '#c2185b' }) }) }),
+  });
+  const view = new ol.View({ center: ol.proj.fromLonLat([-59.9, -26.6]), zoom: 7, minZoom: 3, maxZoom: 19 });
+  const map = new ol.Map({
+    target: 'mapa',
+    layers: [base, ...CAPAS.map((c) => capas[c.id]), selLayer, medLayer],
+    view,
+    controls: ol.control.defaults.defaults().extend([new ol.control.ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 100 }), new ol.control.FullScreen()]),
+  });
+
+  map.getView().fit(ol.proj.transformExtent([-62.8, -29.2, -57.8, -24.2], 'EPSG:4326', view.getProjection()), { size: map.getSize() });
+
+  // ---- panel de capas + leyenda ----
+  const ul = $('#capas');
+  [...CAPAS].reverse().forEach((c) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<div class="fila"><input type="checkbox" id="c-${c.id}" ${c.on ? 'checked' : ''}>
+      <label for="c-${c.id}">${esc(c.titulo)}</label><button class="leyb" title="Mostrar la leyenda">Leyenda</button></div>
+      <div class="ley"></div>`;
+    ul.appendChild(li);
+    li.querySelector('input').addEventListener('change', (e) => { capas[c.id].setVisible(e.target.checked); });
+    const ley = li.querySelector('.ley');
+    li.querySelector('.leyb').addEventListener('click', () => {
+      ley.classList.toggle('open');
+      if (ley.classList.contains('open')) refrescarLeyenda(c.id, ley);
+    });
+  });
+  function urlLeyenda(id) {
+    const res = view.getResolution();
+    const escala = Math.round(res * 96 / 0.0254 * Math.cos(ol.proj.toLonLat(view.getCenter())[1] * Math.PI / 180));
+    return `${WMS}?service=WMS&version=1.1.0&request=GetLegendGraphic&format=image/png&width=18&height=18&layer=${WS}:${id}` +
+      `&legend_options=fontAntiAliasing:true;forceLabels:on&scale=${escala}`;
+  }
+  function refrescarLeyenda(id, cont) { cont.innerHTML = `<img alt="Leyenda de ${esc(id)}" src="${urlLeyenda(id)}">`; }
+  view.on('change:resolution', () => document.querySelectorAll('#capas .ley.open').forEach((el, i) => {
+    const li = el.closest('li'); const id = CAPAS.find((c) => li.querySelector('label').textContent === c.titulo).id; refrescarLeyenda(id, el);
+  }));
+  $('#chk-base').addEventListener('change', (e) => base.setVisible(e.target.checked));
+
+  // ---- escala y coordenadas ----
+  function actualizarEscala() {
+    const lat = ol.proj.toLonLat(view.getCenter())[1];
+    const e = view.getResolution() * 96 / 0.0254 * Math.cos(lat * Math.PI / 180);
+    $('#escala').textContent = 'Escala 1:' + Math.round(e).toLocaleString('es-AR');
+  }
+  view.on('change:resolution', actualizarEscala); view.on('change:center', actualizarEscala); actualizarEscala();
+  map.on('pointermove', (ev) => {
+    const [x, y] = ol.proj.toLonLat(ev.coordinate);
+    $('#coord').textContent = `Lat ${y.toFixed(5)}  Lon ${x.toFixed(5)}`;
+  });
+
+  // ---- herramientas ----
+  let herramienta = 'nav';
+  let interaccion = null;
+  const botones = document.querySelectorAll('#tools button[data-tool]');
+  function activar(t) {
+    herramienta = t;
+    botones.forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
+    if (interaccion) { map.removeInteraction(interaccion); interaccion = null; }
+    map.getTargetElement().style.cursor = t === 'nav' ? '' : 'crosshair';
+    if (t === 'rect') { interaccion = new ol.interaction.DragBox({ condition: ol.events.condition.always }); interaccion.on('boxend', () => consultaRect(interaccion.getGeometry())); }
+    if (t === 'medir') { prepararMedicion(); }
+    if (t === 'agregar') { prepararAlta(); }
+    if (interaccion) map.addInteraction(interaccion);
+    msg({ nav: '', punto: 'Hacé clic sobre el mapa', rect: 'Mantené apretado y arrastrá para dibujar el rectángulo', medir: 'Clic para cada vértice, doble clic para terminar', agregar: 'Elegí la geometría y dibujá' }[t]);
+  }
+  botones.forEach((b) => b.addEventListener('click', () => activar(b.dataset.tool)));
+  $('#limpiar').addEventListener('click', () => { sel.clear(); med.clear(); $('#res').innerHTML = '<p class="hint">Sin resultados.</p>'; document.querySelectorAll('.medida').forEach((e) => e.remove()); msg(''); });
+
+  // ---- consulta por punto (WMS GetFeatureInfo) ----
+  map.on('singleclick', async (ev) => {
+    if (herramienta !== 'punto') return;
+    const visibles = CAPAS.filter((c) => capas[c.id].getVisible());
+    if (!visibles.length) { msg('No hay capas activas'); return; }
+    sel.clear(); msg('Consultando…');
+    const res = view.getResolution();
+    const grupos = [];
+    await Promise.all(visibles.map(async (c) => {
+      const url = capas[c.id].getSource().getFeatureInfoUrl(ev.coordinate, res, view.getProjection(), { INFO_FORMAT: 'application/json', FEATURE_COUNT: 10, BUFFER: 8 });
+      try {
+        const j = await (await fetch(url)).json();
+        if (j.features && j.features.length) grupos.push({ capa: c, features: new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() }) });
+      } catch (e) { /* capa sin respuesta */ }
+    }));
+    mostrar(grupos, 'punto');
+  });
+
+  // ---- consulta por rectángulo (WFS GetFeature + BBOX) ----
+  async function consultaRect(geom) {
+    const [x1, y1, x2, y2] = ol.proj.transformExtent(geom.getExtent(), view.getProjection(), 'EPSG:4326');
+    const visibles = CAPAS.filter((c) => capas[c.id].getVisible());
+    sel.clear(); msg('Consultando…');
+    const grupos = [];
+    await Promise.all(visibles.map(async (c) => {
+      const u = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:${c.id}&count=100&outputFormat=application/json` +
+        `&srsName=EPSG:4326&cql_filter=${encodeURIComponent(`BBOX(geom,${x1},${y1},${x2},${y2},'EPSG:4326')`)}`;
+      try {
+        const j = await (await fetch(u)).json();
+        if (j.features && j.features.length) grupos.push({ capa: c, features: new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() }), total: j.numberMatched });
+      } catch (e) { /* ignorar */ }
+    }));
+    mostrar(grupos, 'rectángulo');
+  }
+
+  function mostrar(grupos, modo) {
+    const cont = $('#res'); cont.innerHTML = '';
+    const orden = CAPAS.map((c) => c.id);
+    grupos.sort((a, b) => orden.indexOf(b.capa.id) - orden.indexOf(a.capa.id));
+    let n = 0;
+    grupos.forEach((g) => {
+      const d = document.createElement('div'); d.className = 'grp';
+      d.innerHTML = `<h4>${esc(g.capa.titulo)} (${g.total && g.total > g.features.length ? g.features.length + ' de ' + g.total : g.features.length})</h4>`;
+      g.features.forEach((f, i) => {
+        n++; sel.addFeature(f);
+        const p = f.getProperties();
+        const filas = Object.keys(p).filter((k) => k !== f.getGeometryName() && !OCULTAR.test(k) && p[k] !== null && p[k] !== '').map((k) => `<tr><td>${esc(k)}</td><td>${esc(p[k])}</td></tr>`).join('');
+        const nombre = p.nombre || p.nro_ruta || p.provincia || p.franja || `#${i + 1}`;
+        const det = document.createElement('details'); det.className = 'feat';
+        det.innerHTML = `<summary>${esc(nombre)}</summary><table>${filas}</table>`;
+        det.addEventListener('toggle', () => { if (det.open) map.getView().fit(f.getGeometry().getExtent(), { maxZoom: 13, padding: [40, 40, 40, 40], duration: 300 }); });
+        d.appendChild(det);
+      });
+      cont.appendChild(d);
+    });
+    if (!n) cont.innerHTML = `<p class="hint">Sin elementos en la consulta por ${modo}.</p>`;
+    msg(n ? `${n} elemento(s) encontrado(s)` : '');
+  }
+
+  // ---- medición de distancias ----
+  function formatear(m) { return m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' km' : Math.round(m) + ' m'; }
+  function prepararMedicion() {
+    interaccion = new ol.interaction.Draw({ source: med, type: 'LineString' });
+    let tip, el, listener;
+    interaccion.on('drawstart', (e) => {
+      el = document.createElement('div'); el.className = 'medida';
+      tip = new ol.Overlay({ element: el, offset: [0, -12], positioning: 'bottom-center', stopEvent: false }); map.addOverlay(tip);
+      listener = e.feature.getGeometry().on('change', (ev) => {
+        const g = ev.target; el.textContent = formatear(ol.sphere.getLength(g, { projection: view.getProjection() }));
+        tip.setPosition(g.getLastCoordinate());
+      });
+    });
+    interaccion.on('drawend', (e) => {
+      const g = e.feature.getGeometry();
+      el.textContent = 'Total: ' + formatear(ol.sphere.getLength(g, { projection: view.getProjection() }));
+      ol.Observable.unByKey(listener); el.parentElement && el.classList.add('medida');
+      msg('Distancia: ' + el.textContent.replace('Total: ', ''));
+    });
+  }
+
+  // ---- alta de elementos (WFS-T) ----
+  let tipoGeom = 'Point'; let nuevo = null;
+  function prepararAlta() {
+    const sel2 = document.createElement('div');
+    interaccion = new ol.interaction.Draw({ source: new ol.source.Vector(), type: tipoGeom });
+    interaccion.on('drawend', (e) => { nuevo = e.feature; abrirFormulario(); });
+    if (!document.getElementById('tipog')) {
+      const s = document.createElement('select'); s.id = 'tipog'; s.title = 'Tipo de geometría';
+      [['Point', 'Punto'], ['LineString', 'Línea'], ['Polygon', 'Polígono']].forEach(([v, t]) => s.add(new Option(t, v)));
+      s.addEventListener('change', () => { tipoGeom = s.value; if (herramienta === 'agregar') activar('agregar'); });
+      document.getElementById('tools').insertBefore(s, document.getElementById('limpiar'));
+    }
+    document.getElementById('tipog').value = tipoGeom; document.getElementById('tipog').style.display = '';
+  }
+  const dlg = $('#dlg');
+  function abrirFormulario() { $('#geomtipo').textContent = `(${{ Point: 'punto', LineString: 'línea', Polygon: 'polígono' }[tipoGeom]})`; $('#frm').reset(); dlg.showModal(); }
+  $('#cancelar').addEventListener('click', () => { dlg.close(); nuevo = null; msg('Alta cancelada'); });
+  function gml(geom) {
+    const g = geom.clone().transform(view.getProjection(), 'EPSG:4326');
+    const par = (c) => `${c[0]} ${c[1]}`;
+    const srs = 'srsName="EPSG:4326"';
+    switch (g.getType()) {
+      case 'Point': return `<gml:Point ${srs}><gml:pos>${par(g.getCoordinates())}</gml:pos></gml:Point>`;
+      case 'LineString': return `<gml:LineString ${srs}><gml:posList>${g.getCoordinates().map(par).join(' ')}</gml:posList></gml:LineString>`;
+      case 'Polygon': return `<gml:Polygon ${srs}><gml:exterior><gml:LinearRing><gml:posList>${g.getCoordinates()[0].map(par).join(' ')}</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>`;
+    }
+  }
+  $('#frm').addEventListener('submit', async (e) => {
+    const accion = e.submitter && e.submitter.value; if (accion !== 'ok' || !nuevo) return;
+    const f = new FormData($('#frm'));
+    const xml = `<wfs:Transaction service="WFS" version="1.1.0" xmlns:wfs="http://www.opengis.net/wfs" xmlns:gml="http://www.opengis.net/gml" xmlns:${WS}="http://${WS}">` +
+      `<wfs:Insert><${WS}:observaciones><${WS}:nombre>${esc(f.get('nombre'))}</${WS}:nombre><${WS}:tipo>${esc(f.get('tipo'))}</${WS}:tipo>` +
+      `<${WS}:descripcion>${esc(f.get('descripcion'))}</${WS}:descripcion><${WS}:fecha>${new Date().toISOString().slice(0, 10)}</${WS}:fecha><${WS}:geom>${gml(nuevo.getGeometry())}</${WS}:geom></${WS}:observaciones></wfs:Insert></wfs:Transaction>`;
+    try {
+      const r = await fetch(`${GS}/wfs`, { method: 'POST', headers: { 'Content-Type': 'text/xml' }, body: xml });
+      const t = await r.text();
+      if (r.ok && /totalInserted>1</.test(t)) { msg('Elemento guardado en PostGIS'); capas.observaciones.setVisible(true); $('#c-observaciones').checked = true; capas.observaciones.getSource().refresh(); }
+      else { msg('Error al guardar'); console.error(t); }
+    } catch (err) { msg('Error de red al guardar'); console.error(err); }
+    nuevo = null;
+  });
+
+  activar('nav');
+  window.__tpi = { map, view, capas };
+})();

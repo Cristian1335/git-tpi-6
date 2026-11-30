@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIG IGN 250 — Visor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27 fill=%27%231f4e9c%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="lib/ol.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>SIG IGN 250 <small>Visor web · TPI SIG 2026 · Grupo 6</small></h1>
+  <nav id="tools" aria-label="Herramientas">
+    <button data-tool="nav" class="on" title="Mover y hacer zoom">Navegar</button>
+    <button data-tool="punto" title="Consulta gráfica por punto">Consulta punto</button>
+    <button data-tool="rect" title="Consulta gráfica por rectángulo">Consulta rectángulo</button>
+    <button data-tool="medir" title="Medir distancias">Medir</button>
+    <button data-tool="agregar" title="Agregar un elemento nuevo">Agregar elemento</button>
+    <button id="limpiar" title="Limpiar selección y mediciones">Limpiar</button>
+  </nav>
+</header>
+<main>
+  <aside id="panel">
+    <section>
+      <h2>Capas</h2>
+      <label class="base"><input type="checkbox" id="chk-base" checked> Mapa base (OpenStreetMap)</label>
+      <ul id="capas"></ul>
+    </section>
+    <section id="resultados">
+      <h2>Resultados</h2>
+      <div id="res"><p class="hint">Elegí “Consulta punto” o “Consulta rectángulo” y marcá en el mapa.</p></div>
+    </section>
+  </aside>
+  <div id="mapa"></div>
+</main>
+<footer>
+  <span id="escala">Escala 1:—</span>
+  <span id="coord">—</span>
+  <span id="msg"></span>
+</footer>
+
+<dialog id="dlg">
+  <form method="dialog" id="frm">
+    <h3>Nuevo elemento <span id="geomtipo"></span></h3>
+    <label>Nombre <input name="nombre" required maxlength="80"></label>
+    <label>Tipo <select name="tipo"><option>Punto de interés</option><option>Obra</option><option>Incidencia</option><option>Otro</option></select></label>
+    <label>Descripción <textarea name="descripcion" rows="3" maxlength="300"></textarea></label>
+    <div class="acciones"><button value="cancel" type="button" id="cancelar">Cancelar</button><button value="ok" id="guardar">Guardar en la base</button></div>
+  </form>
+</dialog>
+<script src="lib/ol.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

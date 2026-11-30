@@ -1,0 +1,22 @@
+gid,material,dist_m,lat,lon,localidad_cercana,km_a_localidad,curso_agua
+496,Piedra,2,-26.66006,-58.63421,Puerto Eva Perón,0.3,Río Bermejo
+420,Piedra,151,-26.70716,-58.67727,Sin Nombre,0.7,Arroyo Cangüí Chico
+419,Piedra,70,-26.74407,-58.69912,Tacuari,1.1,Arroyo Cangüí Grande
+418,Piedra,81,-26.77701,-58.71833,Tacuari,3.2,Arroyo
+488,Piedra,14,-26.86476,-58.76354,Colonia Cabral Cue,4.3,Arroyo Zapirán
+487,Piedra,2,-26.91670,-58.79882,Colonia Cabral Cue,2.5,Arroyo
+485,Piedra,12,-26.94502,-58.82990,Lapacho,5.3,Arroyo
+483,Piedra,6,-26.96170,-58.85041,Lapacho,2.7,Arroyo Quía
+423,Piedra,89,-26.99203,-58.87767,Lapacho,1.8,Arroyo
+792,Piedra,1,-27.07401,-58.94542,Campo Las Palmas Del Chaco Austral,12.1,Arroyo Guaycurú
+791,Piedra,80,-27.09101,-58.95993,Campo Las Palmas Del Chaco Austral,14.2,Arroyo Guaycurú
+790,Concreto,35,-27.10337,-58.96523,Campo Las Palmas Del Chaco Austral,15.7,Arroyo
+789,Piedra,53,-27.12904,-58.97616,Margarita Belén,14.6,Arroyo Costa Iné
+776,Piedra,122,-27.28548,-58.99049,Margarita Belén,3.3,Arroyo
+778,Concreto,157,-27.31963,-58.99966,Colonia Benítez,4.2,Río Tragadero
+715,Piedra,87,-27.42203,-59.00949,Resistencia,3.9,Río Negro
+804,Piedra,52,-27.54332,-59.13218,Los Palmares,12.7,Río Salado
+760,Piedra,67,-27.62489,-59.18150,Colonia Báranda,14.0,Arroyo Saladito
+748,Piedra,34,-27.72012,-59.23482,Campo J. Billerio,13.6,Río Palometa
+745,Piedra,18,-27.82640,-59.29167,Basail,7.0,Arroyo Saladillo
+742,Piedra,286,-27.92200,-59.26516,Playa Ford,3.7,Arroyo Palmira

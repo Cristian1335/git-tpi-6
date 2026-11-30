@@ -1,0 +1,53 @@
+name: tpi-gis
+
+services:
+  postgis:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: ign
+      POSTGRES_USER: gis
+      POSTGRES_PASSWORD: gis
+    ports:
+      - "127.0.0.1:5440:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../datos/sig_ign/SIG_IGN2011:/shp:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gis -d ign"]
+      interval: 5s
+      retries: 20
+
+  geoserver:
+    image: docker.osgeo.org/geoserver:2.27.1
+    depends_on:
+      postgis:
+        condition: service_healthy
+    environment:
+      GEOSERVER_ADMIN_USER: admin
+      GEOSERVER_ADMIN_PASSWORD: geoserver
+      CORS_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - gsdata:/opt/geoserver_data
+
+  web:
+    image: nginx:1.27-alpine
+    ports:
+      - "127.0.0.1:8081:80"
+    volumes:
+      - ../app:/usr/share/nginx/html:ro
+
+  qgis:
+    image: qgis/qgis:stable
+    profiles: ["tools"]
+    entrypoint: ["sleep", "infinity"]
+    volumes:
+      - ../datos/sig_ign/SIG_IGN2011:/shp:ro
+      - ../salida:/salida
+    environment:
+      QT_QPA_PLATFORM: offscreen
+
+volumes:
+  pgdata:
+  gsdata:

@@ -1,0 +1,4 @@
+# Datos del IGN: van como archivo de Release (sig_ign.zip)
+datos/
+sig_ign.zip
+__pycache__/

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>TPI SIG 2026 — Informe</title>
+<style>
+@page{size:A4;margin:16mm 15mm}
+body{font:10.5pt/1.45 "DejaVu Sans",Arial,sans-serif;color:#1d2733}
+h1{font-size:20pt;margin:0 0 2mm;color:#7b0d0d}h2{font-size:13.5pt;margin:7mm 0 2mm;border-bottom:1.5px solid #7b0d0d;padding-bottom:1mm;break-after:avoid}
+h3{font-size:11pt;margin:4mm 0 1mm;break-after:avoid}
+.sub{color:#555;margin:0 0 5mm}
+table{border-collapse:collapse;width:100%;margin:2mm 0;font-size:9.5pt}th,td{border:1px solid #c9d0d9;padding:3px 6px;text-align:left;vertical-align:top}th{background:#eef1f5}
+pre{background:#f3f5f8;border:1px solid #d8dde4;border-radius:3px;padding:6px 8px;font-size:8.2pt;white-space:pre-wrap;break-inside:avoid}
+code{font-size:9pt;background:#f3f5f8;padding:0 2px}
+figure{margin:3mm 0;break-inside:avoid}figure img{max-width:100%;border:1px solid #c9d0d9}figcaption{font-size:8.8pt;color:#555;margin-top:1mm}
+.dos{display:flex;gap:4mm}.dos figure{flex:1;margin:0}
+.nota{background:#fff8e1;border-left:3px solid #e0a100;padding:2mm 3mm;margin:3mm 0;font-size:9.5pt}
+</style></head><body>
+<h1>Trabajo Práctico Integrador — Sistemas de Información Geográfica</h1>
+<p class="sub">UTN FRRe · Ingeniería en Sistemas de Información · Ciclo 2026 · Datos: SIG IGN 250 (2011)</p>
+
+<h2>1. Entorno y datos</h2>
+<p>Todo el trabajo corre en contenedores Docker (<code>tpi/docker/compose.yml</code>, proyecto <code>tpi-gis</code>), de modo que al terminar se elimina sin dejar instalaciones en el sistema.</p>
+<table><tr><th>Componente</th><th>Versión</th><th>Función</th></tr>
+<tr><td>PostgreSQL + PostGIS</td><td>16 / 3.5</td><td>Servidor de base de datos espacial</td></tr>
+<tr><td>GeoServer</td><td>2.27.1</td><td>Servidor de mapas (WMS, WFS, WFS-T)</td></tr>
+<tr><td>nginx</td><td>1.27</td><td>Sirve el visor web (OpenLayers 10.3.1)</td></tr>
+<tr><td>QGIS / GDAL</td><td>4.2 / 3.10 (sin interfaz)</td><td>Carga de capas, mapa A4 y figuras (PyQGIS)</td></tr></table>
+<p>Los 47 shapefiles del IGN (EPSG:4326, 1,1 GB descomprimido) se cargaron con <code>ogr2ogr</code> al esquema <code>ign</code> (script <code>cargar_capas.sh</code>). Las tablas de análisis están en el esquema <code>analisis</code> (script <code>analisis_b.sql</code>).</p>
+
+<h2>2. Parte a) — Servidor de BD espacial, servidor de mapas y aplicación web</h2>
+<h3>2.1 Base de datos espacial</h3>
+<p>PostGIS 3.5 en <code>127.0.0.1:5432</code>, base <code>ign</code>. Cada shapefile quedó como tabla con índice espacial (<code>geom</code>, clave <code>gid</code>). Se agregó la tabla editable <code>ign.observaciones</code> (geometría libre, nombre, tipo, descripción, fecha) para la carga de nuevos elementos.</p>
+<h3>2.2 Servidor de mapas (OGC)</h3>
+<p>GeoServer en <code>http://127.0.0.1:8080/geoserver</code>, espacio de trabajo <code>tpi</code>, almacén PostGIS y 9 capas publicadas con estilos SLD propios (clases y rangos de escala, que alimentan la leyenda): provincias, red vial, localidades, puentes, cursos de agua, espejos de agua, traza RN 11, áreas de influencia y observaciones. La publicación se automatizó con la API REST (<code>geoserver/publicar.sh</code>).</p>
+<pre>WMS: http://127.0.0.1:8080/geoserver/tpi/wms?service=WMS&amp;request=GetCapabilities
+WFS: http://127.0.0.1:8080/geoserver/ows?service=WFS&amp;version=2.0.0&amp;request=GetFeature&amp;typeNames=tpi:provincias
+WFS-T (insert) habilitado solo sobre tpi:observaciones</pre>
+<h3>2.3 Aplicación web</h3>
+<p>Visor en <code>http://127.0.0.1:8081</code> (OpenLayers; código en <code>tpi/app/</code>).</p>
+<table><tr><th>Requisito</th><th>Implementación</th></tr>
+<tr><td>Navegación (paneo, zoom)</td><td>Arrastre, rueda, botones +/− y pantalla completa.</td></tr>
+<tr><td>Activar/desactivar capas</td><td>Casilla por capa en el panel izquierdo (orden de dibujo fijo).</td></tr>
+<tr><td>Leyenda y escala</td><td>Botón “Leyenda” por capa (WMS <code>GetLegendGraphic</code>, ajustada a la escala actual); barra de escala y escala numérica en el pie.</td></tr>
+<tr><td>Consulta gráfica por punto</td><td>WMS <code>GetFeatureInfo</code> sobre todas las capas visibles; resultados agrupados por capa.</td></tr>
+<tr><td>Consulta por rectángulo</td><td>Arrastre de un rectángulo; WFS <code>GetFeature</code> con filtro <code>BBOX</code> por capa; los elementos se resaltan en el mapa.</td></tr>
+<tr><td>Medición de distancias</td><td>Polilínea con distancia geodésica en vivo (m / km).</td></tr>
+<tr><td>Ingresar nuevos elementos</td><td>Punto, línea o polígono con formulario de atributos; se guarda en PostGIS por WFS-T (<code>Insert</code>).</td></tr></table>
+<div class="dos"><figure><img src="salida/figuras/app_punto.png"><figcaption>Consulta por punto sobre la RN 11 y el puente del Río Negro, con leyenda de red vial.</figcaption></figure>
+<figure><img src="salida/figuras/app_rect.png"><figcaption>Consulta por rectángulo (WFS) y resultados.</figcaption></figure></div>
+<div class="dos"><figure><img src="salida/figuras/app_medir.png"><figcaption>Medición de distancias.</figcaption></figure>
+<figure><img src="salida/figuras/app_alta.png"><figcaption>Alta de un elemento: guardado en PostGIS por WFS-T.</figcaption></figure></div>
+<p>Pruebas realizadas: las cinco funciones se probaron en un navegador automatizado sin errores de consola; la inserción de punto, línea y polígono se verificó en la tabla <code>ign.observaciones</code>. Se eliminaron los registros de prueba.</p>
+
+<h2>3. Parte b) — Obras de mantenimiento en la RN 11 (Chaco)</h2>
+<h3>Paso 1: traza de la ruta en la provincia</h3>
+<p>Se seleccionaron los tramos de <code>ign.red_vial</code> con <code>nro_ruta='11'</code> y <code>administra='Nacional'</code> (354 tramos en total) y se recortaron con el polígono de Chaco (<code>ign.provincias</code>). El largo se midió sobre el elipsoide con <code>geography</code>.</p>
+<pre>create table analisis.r11_chaco as
+select st_multi(st_intersection(st_union(r.geom), ch.geom)) geom
+from ign.red_vial r, (select geom from ign.provincias where provincia='Chaco') ch
+where r.nro_ruta='11' and r.administra='Nacional' and st_intersects(r.geom,ch.geom) group by ch.geom;
+
+select round((st_length(geom::geography)/1000)::numeric,1) km from analisis.r11_chaco;   --  172,4</pre>
+<figure><img src="salida/figuras/fig1_traza.png" style="max-height:120mm"><figcaption>Figura 1. Traza de la RN 11 en Chaco (68 tramos, calzada simple, asfalto).</figcaption></figure>
+<p><b>Resultado: la traza tiene 172,4 km.</b> Se excluyeron 31,4 km de un camino provincial de tierra rotulado “11”.</p>
+
+<h3>Paso 2: población afectada</h3>
+<p>Se generaron dos áreas de influencia excluyentes con <code>st_buffer(geography)</code> (10 km y 20 km) y se sumó <code>canthab</code> de las localidades que las intersectan.</p>
+<pre>create table analisis.r11_buffers as
+with b10 as (select st_buffer(geom::geography,10000)::geometry g from analisis.r11_chaco),
+     b20 as (select st_buffer(geom::geography,20000)::geometry g from analisis.r11_chaco)
+select '0-10 km' franja, g geom from b10
+union all select '10-20 km', st_difference(b20.g,b10.g) from b10,b20;</pre>
+<table><tr><th>Franja</th><th>Localidades (Chaco)</th><th>Población (Chaco)</th><th>Incluyendo otras provincias</th></tr>
+<tr><td>Hasta 10 km</td><td>21</td><td><b>360.983</b></td><td>367.669 (26 localidades)</td></tr>
+<tr><td>De 10 a 20 km</td><td>15</td><td><b>26.080</b></td><td>342.862 (22 localidades)</td></tr></table>
+<figure><img src="salida/figuras/fig2_buffers.png" style="max-height:120mm"><figcaption>Figura 2. Áreas de influencia de 10 km (rojo) y de 10 a 20 km (naranja).</figcaption></figure>
+<div class="nota">Criterios: (1) “Chaco” se define por el atributo <code>provincia</code> de la localidad. (2) La ciudad de Corrientes (316.782 hab.) cae en la franja de 10 a 20 km pero es de otra provincia; por eso la columna “otras provincias” sube a 342.862. (3) Una localidad (General Lucio Victorio Mansilla, 2.337 hab.) está geométricamente dentro del polígono de Chaco pero figura con otra provincia en el atributo; se excluyó del total de Chaco. (4) Varias localidades tienen <code>CantHab = 0</code> (sin dato en la capa).</div>
+
+<h3>Paso 3: puentes que cruzan la traza</h3>
+<p>La capa de puentes no trae nombre, por lo que se identificaron como puentes sobre la RN 11 los que están a 500 m o menos de la traza <em>y</em> cuya ruta más cercana es la RN 11 (se descartan puentes de caminos vecinales próximos). Se nombraron por el curso de agua y la localidad más cercanos.</p>
+<table><tr><th>#</th><th>Curso de agua</th><th>Localidad más cercana</th><th>Material</th></tr>
+<tr><td>1</td><td>Río Bermejo</td><td>Puerto Eva Perón</td><td>Piedra</td></tr>
+<tr><td>2–3</td><td>Arroyos Cangüí Chico y Cangüí Grande</td><td>Tacuari</td><td>Piedra</td></tr>
+<tr><td>4</td><td>Arroyo (s/n)</td><td>Tacuari</td><td>Piedra</td></tr>
+<tr><td>5–9</td><td>Arroyo Zapirán, Arroyo Quía y arroyos (s/n)</td><td>Colonia Cabral Cué / Lapacho</td><td>Piedra</td></tr>
+<tr><td>10–11</td><td>Arroyo Guaycurú</td><td>Campo Las Palmas del Chaco Austral</td><td>Piedra</td></tr>
+<tr><td>12</td><td>Arroyo (s/n)</td><td>Campo Las Palmas del Chaco Austral</td><td>Concreto</td></tr>
+<tr><td>13–14</td><td>Arroyo Costa Iné; arroyo (s/n)</td><td>Margarita Belén</td><td>Piedra</td></tr>
+<tr><td>15</td><td>Río Tragadero</td><td>Colonia Benítez</td><td>Concreto</td></tr>
+<tr><td>16</td><td>Río Negro</td><td>Resistencia</td><td>Piedra</td></tr>
+<tr><td>17</td><td>Río Salado</td><td>Los Palmares</td><td>Piedra</td></tr>
+<tr><td>18–19</td><td>Arroyo Saladito; Río Palometa</td><td>Colonia Báranda / Campo J. Billerio</td><td>Piedra</td></tr>
+<tr><td>20–21</td><td>Arroyo Saladillo; Arroyo Palmira</td><td>Basail / Playa Ford</td><td>Piedra</td></tr></table>
+<figure><img src="salida/figuras/fig3_localidades_puentes.png" style="max-height:125mm"><figcaption>Figura 3. Puentes (cuadrados violeta) y localidades dentro de las áreas de influencia.</figcaption></figure>
+<p><b>Resultado: 21 puentes.</b> El listado completo con coordenadas está en <code>salida/puentes_r11.csv</code>. El puente a 286 m (Arroyo Palmira) es el menos seguro y conviene verificarlo en terreno o con otra fuente.</p>
+
+<h2>4. Parte c) — Mapa A4 para impresión</h2>
+<p>Archivo: <code>salida/mapa_r11_chaco_A4.pdf</code> (A4 vertical, generado con PyQGIS, script <code>mapa/generar_mapa.py</code>).</p>
+<ul>
+<li><b>Contenido pedido:</b> traza de la RN 11 en el contexto de la red vial provincial; áreas de influencia de 10 y 20 km con las localidades abarcadas; puentes sobre la traza; accidentes naturales (río Bermejo, Paraguay, Negro y Salado, lagunas, esteros y bañados).</li>
+<li><b>Elementos del mapa:</b> título y subtítulo, marco con grilla en grados, flecha norte, barra y escala numérica, leyenda, mapa de ubicación, cuadro de datos clave, fuente, proyección y fecha de elaboración.</li>
+<li><b>Diseño cartográfico:</b> jerarquía visual (traza oscura con contorno blanco sobre fondo claro; buffers translúcidos), hidrografía en azul, provincias limítrofes en gris para dar contexto sin competir, red vial atenuada, rótulos con halo y sólo para las localidades más pobladas.</li>
+<li><b>Proyección:</b> POSGAR 2007 / Argentina faja 5 (EPSG:5347).</li></ul>
+
+<h2>5. Reproducir y limpiar</h2>
+<pre>cd tpi/docker && docker compose up -d && docker compose --profile tools up -d qgis
+sh ../geoserver/publicar.sh                         # capas y estilos en GeoServer
+# limpieza total al terminar:
+docker compose --profile tools down -v --rmi all    # contenedores, volúmenes e imágenes
+rm -rf tpi/datos                                    # shapefiles descomprimidos (1,1 GB)</pre>
+</body></html>
