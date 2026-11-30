@@ -75,13 +75,38 @@ for f in "" app.js style.css lib/ol.js; do
   igual "visor /$f" 200 "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8081/$f")"
 done
 
-echo "== Alta por WFS-T (crea una fila de prueba y la borra)"
-xml="<wfs:Transaction service=\"WFS\" version=\"1.1.0\" xmlns:wfs=\"http://www.opengis.net/wfs\" xmlns:gml=\"http://www.opengis.net/gml\" xmlns:tpi=\"http://tpi\"><wfs:Insert><tpi:observaciones><tpi:nombre>$MARCA</tpi:nombre><tpi:geom><gml:Point srsName=\"EPSG:4326\"><gml:pos>-59 -27.4</gml:pos></gml:Point></tpi:geom></tpi:observaciones></wfs:Insert></wfs:Transaction>"
-resp=$(curl -s -X POST -H 'Content-Type: text/xml' --data "$xml" "$GS/wfs")
-contiene "WFS-T Insert responde 1 insertado" 'totalInserted>1<' "$resp"
-igual "la fila quedo en PostGIS" 1 "$(sql "select count(*) from ign.observaciones where nombre='$MARCA'")"
-sql "delete from ign.observaciones where nombre='$MARCA'" >/dev/null
-igual "fila de prueba borrada" 0 "$(sql "select count(*) from ign.observaciones where nombre='$MARCA'")"
+echo "== Alta, edicion y borrado por WFS-T (2 filas de prueba, sin dejar basura)"
+MARCA2="${MARCA}-B"
+xml1="<wfs:Transaction service=\"WFS\" version=\"1.1.0\" xmlns:wfs=\"http://www.opengis.net/wfs\" xmlns:gml=\"http://www.opengis.net/gml\" xmlns:tpi=\"http://tpi\"><wfs:Insert><tpi:observaciones><tpi:nombre>$MARCA</tpi:nombre><tpi:tipo>Obra</tpi:tipo><tpi:geom><gml:Point srsName=\"EPSG:4326\"><gml:pos>-59 -27.4</gml:pos></gml:Point></tpi:geom></tpi:observaciones></wfs:Insert></wfs:Transaction>"
+xml2="<wfs:Transaction service=\"WFS\" version=\"1.1.0\" xmlns:wfs=\"http://www.opengis.net/wfs\" xmlns:gml=\"http://www.opengis.net/gml\" xmlns:tpi=\"http://tpi\"><wfs:Insert><tpi:observaciones><tpi:nombre>$MARCA2</tpi:nombre><tpi:tipo>Obra</tpi:tipo><tpi:geom><gml:Point srsName=\"EPSG:4326\"><gml:pos>-59.1 -27.5</gml:pos></gml:Point></tpi:geom></tpi:observaciones></wfs:Insert></wfs:Transaction>"
+resp=$(curl -s -X POST -H 'Content-Type: text/xml' --data "$xml1" "$GS/wfs")
+contiene "WFS-T Insert fila 1 responde 1 insertado" 'totalInserted>1<' "$resp"
+resp2=$(curl -s -X POST -H 'Content-Type: text/xml' --data "$xml2" "$GS/wfs")
+contiene "WFS-T Insert fila 2 responde 1 insertado" 'totalInserted>1<' "$resp2"
+gid1=$(sql "select gid from ign.observaciones where nombre='$MARCA' limit 1")
+gid2=$(sql "select gid from ign.observaciones where nombre='$MARCA2' limit 1")
+igual "la fila 1 quedo en PostGIS" 1 "$(sql "select count(*) from ign.observaciones where gid=$gid1")"
+
+xml_upd="<wfs:Transaction service=\"WFS\" version=\"1.1.0\" xmlns:wfs=\"http://www.opengis.net/wfs\" xmlns:ogc=\"http://www.opengis.net/ogc\" xmlns:gml=\"http://www.opengis.net/gml\" xmlns:tpi=\"http://tpi\"><wfs:Update typeName=\"tpi:observaciones\"><wfs:Property><wfs:Name>nombre</wfs:Name><wfs:Value>${MARCA}-EDIT</wfs:Value></wfs:Property><wfs:Property><wfs:Name>geom</wfs:Name><wfs:Value><gml:Point srsName=\"EPSG:4326\"><gml:pos>-59.05 -27.45</gml:pos></gml:Point></wfs:Value></wfs:Property><ogc:Filter><ogc:FeatureId fid=\"observaciones.$gid1\"/></ogc:Filter></wfs:Update></wfs:Transaction>"
+resp_upd=$(curl -s -X POST -H 'Content-Type: text/xml' --data "$xml_upd" "$GS/wfs")
+contiene "WFS-T Update fila 1 responde 1 actualizado" 'totalUpdated>1<' "$resp_upd"
+igual "fila 1 actualizo nombre y geom en PostGIS" "${MARCA}-EDIT|-59.05|-27.45" "$(sql "select nombre || '|' || round(st_x(geom)::numeric,2) || '|' || round(st_y(geom)::numeric,2) from ign.observaciones where gid=$gid1")"
+igual "fila 2 no cambio tras Update de fila 1" "$MARCA2|-59.10|-27.50" "$(sql "select nombre || '|' || round(st_x(geom)::numeric,2) || '|' || round(st_y(geom)::numeric,2) from ign.observaciones where gid=$gid2")"
+
+xml_del1="<wfs:Transaction service=\"WFS\" version=\"1.1.0\" xmlns:wfs=\"http://www.opengis.net/wfs\" xmlns:ogc=\"http://www.opengis.net/ogc\" xmlns:tpi=\"http://tpi\"><wfs:Delete typeName=\"tpi:observaciones\"><ogc:Filter><ogc:FeatureId fid=\"observaciones.$gid1\"/></ogc:Filter></wfs:Delete></wfs:Transaction>"
+resp_del1=$(curl -s -X POST -H 'Content-Type: text/xml' --data "$xml_del1" "$GS/wfs")
+contiene "WFS-T Delete fila 1 responde 1 borrado" 'totalDeleted>1<' "$resp_del1"
+igual "fila 1 borrada de PostGIS" 0 "$(sql "select count(*) from ign.observaciones where gid=$gid1")"
+igual "fila 2 sigue intacta tras Delete de fila 1" 1 "$(sql "select count(*) from ign.observaciones where gid=$gid2")"
+
+xml_del2="<wfs:Transaction service=\"WFS\" version=\"1.1.0\" xmlns:wfs=\"http://www.opengis.net/wfs\" xmlns:ogc=\"http://www.opengis.net/ogc\" xmlns:tpi=\"http://tpi\"><wfs:Delete typeName=\"tpi:observaciones\"><ogc:Filter><ogc:FeatureId fid=\"observaciones.$gid2\"/></ogc:Filter></wfs:Delete></wfs:Transaction>"
+resp_del2=$(curl -s -X POST -H 'Content-Type: text/xml' --data "$xml_del2" "$GS/wfs")
+contiene "WFS-T Delete fila 2 limpia prueba" 'totalDeleted>1<' "$resp_del2"
+igual "fila 2 borrada de PostGIS" 0 "$(sql "select count(*) from ign.observaciones where gid=$gid2")"
+
+xml_ro="<wfs:Transaction service=\"WFS\" version=\"1.1.0\" xmlns:wfs=\"http://www.opengis.net/wfs\" xmlns:ogc=\"http://www.opengis.net/ogc\" xmlns:tpi=\"http://tpi\"><wfs:Delete typeName=\"tpi:provincias\"><ogc:Filter><ogc:FeatureId fid=\"provincias.-999999\"/></ogc:Filter></wfs:Delete></wfs:Transaction>"
+resp_ro=$(curl -s -X POST -H 'Content-Type: text/xml' --data "$xml_ro" "$GS/wfs")
+contiene "WFS-T anonimo bloqueado en otras capas (provincias)" 'is read-only' "$resp_ro"
 
 echo
 if [ "$fallas" -eq 0 ]; then echo "RESULTADO: TODO OK"; else echo "RESULTADO: $fallas FALLA(S)"; exit 1; fi

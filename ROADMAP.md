@@ -37,10 +37,10 @@ El profesor pidió sumar funciones. Hacerlas en este orden y probar cada una ant
       **Listo cuando:** WMS y WFS GetCapabilities listan las 47 y el panel permite usarlas.
 - [x] **2. Elegir capa a consultar.** Una capa o todas las visibles.
       **Listo cuando:** con una capa elegida, punto y rectángulo devuelven solo esa.
-- [ ] **3. Editar y borrar observaciones** (WFS-T Update y Delete).
+- [x] **3. Editar y borrar observaciones** (WFS-T Update y Delete).
       **Listo cuando:** los cambios de nombre y geometría se ven en la base; borrar pide
       confirmación y quita solo ese elemento.
-      **Revisar:** si un usuario anónimo puede modificar otras capas.
+      **Revisar:** si un usuario anónimo puede modificar otras capas (verificado: `*.*.w` restringido a `GROUP_ADMIN,ADMIN`; `tpi:provincias` responde `is read-only`).
 - [ ] **4. Buscar localidad y consultar cercanía.**
       **Listo cuando:** "resistencia" encuentra y centra la localidad; la distancia usa metros reales.
 - [ ] **5. Simulador de obra.** Elegir un tramo de la RN11 y un radio de 1 a 50 km; mostrar área,

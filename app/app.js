@@ -73,6 +73,7 @@
   const $ = (s) => document.querySelector(s);
   const msg = (t) => { $('#msg').textContent = t || ''; };
   const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const escXml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
   const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   // ---- mapa ----
@@ -98,10 +99,19 @@
     source: med,
     style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#c2185b', width: 3, lineDash: [8, 6] }), image: new ol.style.Circle({ radius: 4, fill: new ol.style.Fill({ color: '#c2185b' }) }) }),
   });
+  const editSrc = new ol.source.Vector();
+  const editLayer = new ol.layer.Vector({
+    source: editSrc,
+    style: new ol.style.Style({
+      stroke: new ol.style.Stroke({ color: '#0ea5e9', width: 3, lineDash: [6, 4] }),
+      fill: new ol.style.Fill({ color: 'rgba(14,165,233,.2)' }),
+      image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: '#0ea5e9' }), stroke: new ol.style.Stroke({ color: '#fff', width: 2 }) }),
+    }),
+  });
   const view = new ol.View({ center: ol.proj.fromLonLat([-59.9, -26.6]), zoom: 7, minZoom: 3, maxZoom: 19 });
   const map = new ol.Map({
     target: 'mapa',
-    layers: [base, ...CAPAS.map((c) => capas[c.id]), selLayer, medLayer],
+    layers: [base, ...CAPAS.map((c) => capas[c.id]), selLayer, medLayer, editLayer],
     view,
     controls: ol.control.defaults.defaults().extend([new ol.control.ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 100 }), new ol.control.FullScreen()]),
   });
@@ -209,7 +219,7 @@
     msg({ nav: '', punto: 'Hacé clic sobre el mapa', rect: 'Mantené apretado y arrastrá para dibujar el rectángulo', medir: 'Clic para cada vértice, doble clic para terminar', agregar: 'Elegí la geometría y dibujá' }[t]);
   }
   botones.forEach((b) => b.addEventListener('click', () => activar(b.dataset.tool)));
-  $('#limpiar').addEventListener('click', () => { sel.clear(); med.clear(); $('#res').innerHTML = '<p class="hint">Sin resultados.</p>'; document.querySelectorAll('.medida').forEach((e) => e.remove()); msg(''); });
+  $('#limpiar').addEventListener('click', () => { sel.clear(); med.clear(); limpiarEdicionGeom(); editando = null; $('#res').innerHTML = '<p class="hint">Sin resultados.</p>'; document.querySelectorAll('.medida').forEach((e) => e.remove()); msg(''); });
 
   // ---- selector de capa a consultar ----
   const selConsulta = $('#capa-consulta');
@@ -287,6 +297,17 @@
         const nombre = p.nombre || p.nro_ruta || p.provincia || p.franja || `#${i + 1}`;
         const det = document.createElement('details'); det.className = 'feat';
         det.innerHTML = `<summary>${esc(nombre)}</summary><table>${filas}</table>`;
+        if (g.capa.id === 'observaciones') {
+          const fid = f.getId() || (p.gid != null ? `observaciones.${p.gid}` : null);
+          if (fid) {
+            const ops = document.createElement('div');
+            ops.className = 'feat-ops';
+            ops.innerHTML = '<button type="button" class="btn-editar">Editar</button><button type="button" class="btn-borrar peligro">Borrar</button>';
+            ops.querySelector('.btn-editar').addEventListener('click', () => iniciarEdicion(f, fid));
+            ops.querySelector('.btn-borrar').addEventListener('click', () => confirmarBorrado(fid, nombre, det));
+            det.appendChild(ops);
+          }
+        }
         det.addEventListener('toggle', () => {
           if (!det.open || !f.getGeometry()) return;
           const ext = f.getGeometry().getExtent();
@@ -321,12 +342,18 @@
     });
   }
 
-  // ---- alta de elementos (WFS-T) ----
-  let tipoGeom = 'Point'; let nuevo = null;
+  // ---- alta, edición y borrado de observaciones (WFS-T) ----
+  let tipoGeom = 'Point'; let nuevo = null; let editando = null; let borrando = null; let modInteraccion = null;
+  function limpiarEdicionGeom() {
+    if (modInteraccion) { map.removeInteraction(modInteraccion); modInteraccion = null; }
+    editSrc.clear();
+    const barra = $('#barra-edicion');
+    if (barra) barra.classList.add('oculto');
+  }
   function prepararAlta() {
-    const sel2 = document.createElement('div');
+    limpiarEdicionGeom(); editando = null;
     interaccion = new ol.interaction.Draw({ source: new ol.source.Vector(), type: tipoGeom });
-    interaccion.on('drawend', (e) => { nuevo = e.feature; abrirFormulario(); });
+    interaccion.on('drawend', (e) => { nuevo = e.feature; abrirFormularioAlta(); });
     if (!document.getElementById('tipog')) {
       const s = document.createElement('select'); s.id = 'tipog'; s.title = 'Tipo de geometría';
       [['Point', 'Punto'], ['LineString', 'Línea'], ['Polygon', 'Polígono']].forEach(([v, t]) => s.add(new Option(t, v)));
@@ -336,24 +363,113 @@
     document.getElementById('tipog').value = tipoGeom; document.getElementById('tipog').style.display = '';
   }
   const dlg = $('#dlg');
-  function abrirFormulario() { $('#geomtipo').textContent = `(${{ Point: 'punto', LineString: 'línea', Polygon: 'polígono' }[tipoGeom]})`; $('#frm').reset(); dlg.showModal(); }
-  $('#cancelar').addEventListener('click', () => { dlg.close(); nuevo = null; msg('Alta cancelada'); });
+  const dlgBorrar = $('#dlg-borrar');
+  const NOM_GEOM = { Point: 'punto', MultiPoint: 'punto', LineString: 'línea', MultiLineString: 'línea', Polygon: 'polígono', MultiPolygon: 'polígono' };
+  function abrirFormularioAlta() {
+    editando = null;
+    $('#dlg-titulo').innerHTML = `Nuevo elemento <span id="geomtipo">(${NOM_GEOM[tipoGeom] || tipoGeom})</span>`;
+    $('#guardar').textContent = 'Guardar en la base';
+    $('#btn-edit-geom').classList.add('oculto');
+    $('#frm').reset();
+    dlg.showModal();
+  }
+  function iniciarEdicion(f, fid) {
+    limpiarEdicionGeom();
+    nuevo = null;
+    const p = f.getProperties();
+    const copia = f.clone();
+    editando = { fid, feature: copia, geomOriginal: f.getGeometry() ? f.getGeometry().clone() : null, nombre: p.nombre || '', tipo: p.tipo || 'Otro', descripcion: p.descripcion || '' };
+    abrirFormularioEdicion();
+  }
+  function abrirFormularioEdicion() {
+    if (!editando) return;
+    const gt = editando.feature.getGeometry() ? editando.feature.getGeometry().getType() : '';
+    $('#dlg-titulo').innerHTML = `Editar observación <span id="geomtipo">(${NOM_GEOM[gt] || gt})</span>`;
+    $('#guardar').textContent = 'Guardar cambios';
+    $('#btn-edit-geom').classList.remove('oculto');
+    const frm = $('#frm');
+    frm.elements.nombre.value = editando.nombre;
+    frm.elements.tipo.value = editando.tipo || 'Otro';
+    frm.elements.descripcion.value = editando.descripcion;
+    dlg.showModal();
+  }
+  $('#btn-edit-geom').addEventListener('click', () => {
+    if (!editando || !editando.feature.getGeometry()) return;
+    const frm = $('#frm');
+    editando.nombre = frm.elements.nombre.value;
+    editando.tipo = frm.elements.tipo.value;
+    editando.descripcion = frm.elements.descripcion.value;
+    dlg.close();
+    sel.clear();
+    limpiarEdicionGeom();
+    editSrc.addFeature(editando.feature);
+    modInteraccion = new ol.interaction.Modify({ source: editSrc });
+    map.addInteraction(modInteraccion);
+    $('#barra-edicion').classList.remove('oculto');
+    const ext = editando.feature.getGeometry().getExtent();
+    if (!ol.extent.isEmpty(ext)) map.getView().fit(ext, { maxZoom: 15, padding: [60, 60, 60, 60], duration: 250 });
+    msg('Arrastrá el punto o los vértices y hacé clic en "Listo"');
+  });
+  $('#ed-continuar').addEventListener('click', () => {
+    limpiarEdicionGeom();
+    abrirFormularioEdicion();
+  });
+  $('#ed-cancelar').addEventListener('click', () => {
+    if (editando && editando.geomOriginal) editando.feature.setGeometry(editando.geomOriginal.clone());
+    limpiarEdicionGeom();
+    editando = null;
+    msg('Edición cancelada');
+  });
+  $('#cancelar').addEventListener('click', () => {
+    dlg.close();
+    limpiarEdicionGeom();
+    nuevo = null; editando = null;
+    msg('Operación cancelada');
+  });
   function gml(geom) {
     const g = geom.clone().transform(view.getProjection(), 'EPSG:4326');
     const par = (c) => `${c[0]} ${c[1]}`;
     const srs = 'srsName="EPSG:4326"';
     switch (g.getType()) {
       case 'Point': return `<gml:Point ${srs}><gml:pos>${par(g.getCoordinates())}</gml:pos></gml:Point>`;
+      case 'MultiPoint': return `<gml:Point ${srs}><gml:pos>${par(g.getCoordinates()[0])}</gml:pos></gml:Point>`;
       case 'LineString': return `<gml:LineString ${srs}><gml:posList>${g.getCoordinates().map(par).join(' ')}</gml:posList></gml:LineString>`;
+      case 'MultiLineString': return `<gml:LineString ${srs}><gml:posList>${g.getCoordinates()[0].map(par).join(' ')}</gml:posList></gml:LineString>`;
       case 'Polygon': return `<gml:Polygon ${srs}><gml:exterior><gml:LinearRing><gml:posList>${g.getCoordinates()[0].map(par).join(' ')}</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>`;
+      case 'MultiPolygon': return `<gml:Polygon ${srs}><gml:exterior><gml:LinearRing><gml:posList>${g.getCoordinates()[0][0].map(par).join(' ')}</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>`;
     }
   }
   $('#frm').addEventListener('submit', async (e) => {
-    const accion = e.submitter && e.submitter.value; if (accion !== 'ok' || !nuevo) return;
+    const accion = e.submitter && e.submitter.value;
+    if (accion !== 'ok') return;
     const f = new FormData($('#frm'));
+    if (editando) {
+      const ed = editando;
+      const geomXml = ed.feature.getGeometry() ? `<wfs:Property><wfs:Name>geom</wfs:Name><wfs:Value>${gml(ed.feature.getGeometry())}</wfs:Value></wfs:Property>` : '';
+      const xml = `<wfs:Transaction service="WFS" version="1.1.0" xmlns:wfs="http://www.opengis.net/wfs" xmlns:ogc="http://www.opengis.net/ogc" xmlns:gml="http://www.opengis.net/gml" xmlns:${WS}="http://${WS}">` +
+        `<wfs:Update typeName="${WS}:observaciones">` +
+        `<wfs:Property><wfs:Name>nombre</wfs:Name><wfs:Value>${escXml(f.get('nombre'))}</wfs:Value></wfs:Property>` +
+        `<wfs:Property><wfs:Name>tipo</wfs:Name><wfs:Value>${escXml(f.get('tipo'))}</wfs:Value></wfs:Property>` +
+        `<wfs:Property><wfs:Name>descripcion</wfs:Name><wfs:Value>${escXml(f.get('descripcion'))}</wfs:Value></wfs:Property>` +
+        `${geomXml}<ogc:Filter><ogc:FeatureId fid="${escXml(ed.fid)}"/></ogc:Filter></wfs:Update></wfs:Transaction>`;
+      try {
+        const r = await fetch(`${GS}/wfs`, { method: 'POST', headers: { 'Content-Type': 'text/xml' }, body: xml });
+        const t = await r.text();
+        if (r.ok && /totalUpdated>1</.test(t)) {
+          msg('Observación actualizada en PostGIS');
+          sel.clear(); limpiarEdicionGeom();
+          capas.observaciones.setVisible(true); $('#c-observaciones').checked = true; actualizarContadores();
+          capas.observaciones.getSource().refresh();
+          $('#res').innerHTML = '<p class="hint">Observación actualizada. Volvé a consultar para ver los cambios.</p>';
+        } else { msg('Error al actualizar'); console.error(t); }
+      } catch (err) { msg('Error de red al actualizar'); console.error(err); }
+      editando = null;
+      return;
+    }
+    if (!nuevo) return;
     const xml = `<wfs:Transaction service="WFS" version="1.1.0" xmlns:wfs="http://www.opengis.net/wfs" xmlns:gml="http://www.opengis.net/gml" xmlns:${WS}="http://${WS}">` +
-      `<wfs:Insert><${WS}:observaciones><${WS}:nombre>${esc(f.get('nombre'))}</${WS}:nombre><${WS}:tipo>${esc(f.get('tipo'))}</${WS}:tipo>` +
-      `<${WS}:descripcion>${esc(f.get('descripcion'))}</${WS}:descripcion><${WS}:fecha>${new Date().toISOString().slice(0, 10)}</${WS}:fecha><${WS}:geom>${gml(nuevo.getGeometry())}</${WS}:geom></${WS}:observaciones></wfs:Insert></wfs:Transaction>`;
+      `<wfs:Insert><${WS}:observaciones><${WS}:nombre>${escXml(f.get('nombre'))}</${WS}:nombre><${WS}:tipo>${escXml(f.get('tipo'))}</${WS}:tipo>` +
+      `<${WS}:descripcion>${escXml(f.get('descripcion'))}</${WS}:descripcion><${WS}:fecha>${new Date().toISOString().slice(0, 10)}</${WS}:fecha><${WS}:geom>${gml(nuevo.getGeometry())}</${WS}:geom></${WS}:observaciones></wfs:Insert></wfs:Transaction>`;
     try {
       const r = await fetch(`${GS}/wfs`, { method: 'POST', headers: { 'Content-Type': 'text/xml' }, body: xml });
       const t = await r.text();
@@ -361,6 +477,31 @@
       else { msg('Error al guardar'); console.error(t); }
     } catch (err) { msg('Error de red al guardar'); console.error(err); }
     nuevo = null;
+  });
+
+  function confirmarBorrado(fid, nombre, det) {
+    borrando = { fid, nombre, det };
+    $('#borrar-texto').textContent = `¿Seguro que querés borrar "${nombre}" (${fid})? Esta acción no se puede deshacer.`;
+    dlgBorrar.showModal();
+  }
+  $('#cancelar-borrar').addEventListener('click', () => { dlgBorrar.close(); borrando = null; msg('Borrado cancelado'); });
+  $('#frm-borrar').addEventListener('submit', async (e) => {
+    const accion = e.submitter && e.submitter.value;
+    if (accion !== 'ok' || !borrando) return;
+    const b = borrando;
+    const xml = `<wfs:Transaction service="WFS" version="1.1.0" xmlns:wfs="http://www.opengis.net/wfs" xmlns:ogc="http://www.opengis.net/ogc" xmlns:${WS}="http://${WS}">` +
+      `<wfs:Delete typeName="${WS}:observaciones"><ogc:Filter><ogc:FeatureId fid="${escXml(b.fid)}"/></ogc:Filter></wfs:Delete></wfs:Transaction>`;
+    try {
+      const r = await fetch(`${GS}/wfs`, { method: 'POST', headers: { 'Content-Type': 'text/xml' }, body: xml });
+      const t = await r.text();
+      if (r.ok && /totalDeleted>1</.test(t)) {
+        msg('Observación borrada de PostGIS');
+        sel.clear();
+        if (b.det) b.det.remove();
+        capas.observaciones.getSource().refresh();
+      } else { msg('Error al borrar'); console.error(t); }
+    } catch (err) { msg('Error de red al borrar'); console.error(err); }
+    borrando = null;
   });
 
   activar('nav');

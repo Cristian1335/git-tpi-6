@@ -36,7 +36,13 @@
       <div id="res"><p class="hint">Elegí “Consulta punto” o “Consulta rectángulo” y marcá en el mapa.</p></div>
     </section>
   </aside>
-  <div id="mapa"></div>
+  <div id="mapa">
+    <div id="barra-edicion" class="oculto">
+      <span>Arrastrá el punto o vértices en el mapa</span>
+      <button type="button" id="ed-continuar" class="on">Listo</button>
+      <button type="button" id="ed-cancelar">Cancelar</button>
+    </div>
+  </div>
 </main>
 <footer>
   <span id="escala">Escala 1:—</span>
@@ -46,11 +52,25 @@
 
 <dialog id="dlg">
   <form method="dialog" id="frm">
-    <h3>Nuevo elemento <span id="geomtipo"></span></h3>
+    <h3 id="dlg-titulo">Nuevo elemento <span id="geomtipo"></span></h3>
     <label>Nombre <input name="nombre" required maxlength="80"></label>
     <label>Tipo <select name="tipo"><option>Punto de interés</option><option>Obra</option><option>Incidencia</option><option>Otro</option></select></label>
     <label>Descripción <textarea name="descripcion" rows="3" maxlength="300"></textarea></label>
-    <div class="acciones"><button value="cancel" type="button" id="cancelar">Cancelar</button><button value="ok" id="guardar">Guardar en la base</button></div>
+    <div class="acciones">
+      <button type="button" id="btn-edit-geom" class="oculto">Editar geometría</button>
+      <button value="cancel" type="button" id="cancelar">Cancelar</button>
+      <button value="ok" id="guardar">Guardar en la base</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="dlg-borrar">
+  <form method="dialog" id="frm-borrar">
+    <h3>Borrar observación</h3>
+    <p id="borrar-texto">¿Seguro que querés borrar esta observación?</p>
+    <div class="acciones">
+      <button value="cancel" type="button" id="cancelar-borrar">Cancelar</button>
+      <button value="ok" id="confirmar-borrar" class="peligro">Borrar</button>
+    </div>
   </form>
 </dialog>
 <script src="lib/ol.js"></script>
