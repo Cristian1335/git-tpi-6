@@ -25,9 +25,9 @@ El punto a) se expone; b) y c) se entregan.
 - **Todavía no se programó ninguna mejora.**
 
 ## Paso 0: arreglar lo que falla
-- [ ] Consulta por punto: el resaltado de los resultados queda mal ubicado.
-      Causa probable, sin confirmar: `app/app.js` lee la respuesta como EPSG:4326 y
-      GeoServer la devuelve en las coordenadas del mapa.
+- [x] Consulta por punto: el resaltado de los resultados queda mal ubicado.
+      Causa confirmada: `app/app.js` leía la respuesta como EPSG:4326 y
+      GeoServer la devuelve en las coordenadas del mapa (EPSG:3857).
       **Listo cuando:** el resaltado cae sobre el elemento consultado.
 
 ## Mejoras del punto a)

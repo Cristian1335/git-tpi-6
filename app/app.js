@@ -114,6 +114,11 @@
   $('#limpiar').addEventListener('click', () => { sel.clear(); med.clear(); $('#res').innerHTML = '<p class="hint">Sin resultados.</p>'; document.querySelectorAll('.medida').forEach((e) => e.remove()); msg(''); });
 
   // ---- consulta por punto (WMS GetFeatureInfo) ----
+  function projDeGeoJSON(j, def) {
+    const n = j && j.crs && j.crs.properties && j.crs.properties.name;
+    const m = n && String(n).match(/EPSG::?(\d+)/i);
+    return m ? `EPSG:${m[1]}` : def;
+  }
   map.on('singleclick', async (ev) => {
     if (herramienta !== 'punto') return;
     const visibles = CAPAS.filter((c) => capas[c.id].getVisible());
@@ -125,7 +130,7 @@
       const url = capas[c.id].getSource().getFeatureInfoUrl(ev.coordinate, res, view.getProjection(), { INFO_FORMAT: 'application/json', FEATURE_COUNT: 10, BUFFER: 8 });
       try {
         const j = await (await fetch(url)).json();
-        if (j.features && j.features.length) grupos.push({ capa: c, features: new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() }) });
+        if (j.features && j.features.length) grupos.push({ capa: c, features: new ol.format.GeoJSON().readFeatures(j, { dataProjection: projDeGeoJSON(j, view.getProjection()), featureProjection: view.getProjection() }) });
       } catch (e) { /* capa sin respuesta */ }
     }));
     mostrar(grupos, 'punto');
@@ -163,7 +168,11 @@
         const nombre = p.nombre || p.nro_ruta || p.provincia || p.franja || `#${i + 1}`;
         const det = document.createElement('details'); det.className = 'feat';
         det.innerHTML = `<summary>${esc(nombre)}</summary><table>${filas}</table>`;
-        det.addEventListener('toggle', () => { if (det.open) map.getView().fit(f.getGeometry().getExtent(), { maxZoom: 13, padding: [40, 40, 40, 40], duration: 300 }); });
+        det.addEventListener('toggle', () => {
+          if (!det.open || !f.getGeometry()) return;
+          const ext = f.getGeometry().getExtent();
+          if (!ol.extent.isEmpty(ext)) map.getView().fit(ext, { maxZoom: 13, padding: [40, 40, 40, 40], duration: 300 });
+        });
         d.appendChild(det);
       });
       cont.appendChild(d);
