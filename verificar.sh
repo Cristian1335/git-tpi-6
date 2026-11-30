@@ -82,6 +82,21 @@ cerc=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode versi
   --data-urlencode "viewparams=lon:-58.9867;lat:-27.4514;radio_m:15000")
 contiene "WFS cercania (15 km) devuelve Resistencia con dist_m" '"dist_m":' "$cerc"
 contiene "WFS cercania (15 km) incluye puentes cercanos" '"categoria":"Puente"' "$cerc"
+sim10=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:simulador_obra --data-urlencode outputFormat=application/json \
+  --data-urlencode "viewparams=desde_km:0;hasta_km:172.4;radio_km:10")
+contiene "Simulador tramo completo 10 km da 360983 hab Chaco" '"pob_chaco":360983' "$sim10"
+contiene "Simulador tramo completo 10 km da 21 puentes" '"puentes":21' "$sim10"
+sim20=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:simulador_obra --data-urlencode outputFormat=application/json \
+  --data-urlencode "viewparams=desde_km:0;hasta_km:172.4;radio_km:20")
+contiene "Simulador tramo completo 20 km da 387063 hab Chaco" '"pob_chaco":387063' "$sim20"
+sim_p=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:simulador_obra --data-urlencode outputFormat=application/json \
+  --data-urlencode "viewparams=desde_km:50;hasta_km:100;radio_km:10")
+pob_p=$(printf '%s' "$sim_p" | grep -o '"pob_chaco":[0-9]*' | head -n1 | cut -d: -f2)
+if [ -n "$pob_p" ] && [ "$pob_p" -le 360983 ]; then echo "OK     Simulador tramo parcial (50-100 km) no supera completo: $pob_p <= 360983"
+else echo "FALLA  Simulador tramo parcial: obtuve '$pob_p'"; fallas=$((fallas+1)); fi
 
 echo "== Visor"
 for f in "" app.js style.css lib/ol.js; do

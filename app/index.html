@@ -17,6 +17,7 @@
     <button data-tool="rect" title="Consulta gráfica por rectángulo">Consulta rectángulo</button>
     <button data-tool="medir" title="Medir distancias">Medir</button>
     <button data-tool="cercania" title="Consultar cercanía en metros reales haciendo clic en el mapa">Cercanía</button>
+    <button data-tool="simulador" title="Simular obra sobre un tramo de la RN 11">Simulador obra</button>
     <button data-tool="agregar" title="Agregar un elemento nuevo">Agregar elemento</button>
     <button id="limpiar" title="Limpiar selección y mediciones">Limpiar</button>
   </nav>
@@ -34,6 +35,24 @@
         <input type="number" id="radio-cerc" min="1" max="100" step="1" value="15">
       </div>
       <ul id="res-loc"></ul>
+    </section>
+    <section id="sim-sec" class="oculto">
+      <h2>Simulador de obra — RN 11</h2>
+      <div class="sim-grid">
+        <label>Desde (km) <input type="number" id="sim-desde" min="0" max="172.4" step="0.5" value="0"></label>
+        <label>Hasta (km) <input type="number" id="sim-hasta" min="0" max="172.4" step="0.5" value="172.4"></label>
+      </div>
+      <div class="sim-presets">
+        <button type="button" data-sim="0,172.4">Completa</button>
+        <button type="button" data-sim="0,60">Sur (0–60)</button>
+        <button type="button" data-sim="50,100">Resistencia (50–100)</button>
+        <button type="button" data-sim="100,172.4">Norte (100–172)</button>
+      </div>
+      <label class="sim-rad">Radio de influencia: <strong id="sim-radio-val">10 km</strong>
+        <input type="range" id="sim-radio" min="1" max="50" step="1" value="10">
+      </label>
+      <button type="button" id="btn-simular" class="on sim-go">Simular obra</button>
+      <div id="sim-resumen"></div>
     </section>
     <section>
       <h2>Capas</h2>

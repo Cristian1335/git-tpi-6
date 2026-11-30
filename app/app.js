@@ -215,11 +215,14 @@
     if (t === 'rect') { interaccion = new ol.interaction.DragBox({ condition: ol.events.condition.always }); interaccion.on('boxend', () => consultaRect(interaccion.getGeometry())); }
     if (t === 'medir') { prepararMedicion(); }
     if (t === 'agregar') { prepararAlta(); }
+    const simSec = $('#sim-sec');
+    if (simSec) simSec.classList.toggle('oculto', t !== 'simulador');
+    if (t === 'simulador') { map.getTargetElement().style.cursor = ''; }
     if (interaccion) map.addInteraction(interaccion);
-    msg({ nav: '', punto: 'Hacé clic sobre el mapa', rect: 'Mantené apretado y arrastrá para dibujar el rectángulo', medir: 'Clic para cada vértice, doble clic para terminar', cercania: 'Hacé clic en el mapa para consultar cercanía en metros reales', agregar: 'Elegí la geometría y dibujá' }[t]);
+    msg({ nav: '', punto: 'Hacé clic sobre el mapa', rect: 'Mantené apretado y arrastrá para dibujar el rectángulo', medir: 'Clic para cada vértice, doble clic para terminar', cercania: 'Hacé clic en el mapa para consultar cercanía en metros reales', simulador: 'Elegí el tramo de la RN 11 y el radio (1 a 50 km) y hacé clic en Simular obra', agregar: 'Elegí la geometría y dibujá' }[t]);
   }
   botones.forEach((b) => b.addEventListener('click', () => activar(b.dataset.tool)));
-  $('#limpiar').addEventListener('click', () => { sel.clear(); med.clear(); limpiarEdicionGeom(); editando = null; $('#res').innerHTML = '<p class="hint">Sin resultados.</p>'; const rl = $('#res-loc'); if (rl) rl.innerHTML = ''; document.querySelectorAll('.medida').forEach((e) => e.remove()); msg(''); });
+  $('#limpiar').addEventListener('click', () => { sel.clear(); med.clear(); limpiarEdicionGeom(); editando = null; $('#res').innerHTML = '<p class="hint">Sin resultados.</p>'; const rl = $('#res-loc'); if (rl) rl.innerHTML = ''; const sr = $('#sim-resumen'); if (sr) sr.innerHTML = ''; document.querySelectorAll('.medida').forEach((e) => e.remove()); msg(''); });
 
   // ---- selector de capa a consultar ----
   const selConsulta = $('#capa-consulta');
@@ -630,6 +633,79 @@
       buscarLocalidad($('#buscar-loc').value);
     });
   }
+
+  // ---- simulador de obra sobre la RN 11 (WFS + PostGIS) ----
+  const simRadio = $('#sim-radio');
+  if (simRadio) {
+    simRadio.addEventListener('input', () => { $('#sim-radio-val').textContent = `${simRadio.value} km`; });
+  }
+  document.querySelectorAll('.sim-presets button[data-sim]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const [d, h] = b.dataset.sim.split(',');
+      $('#sim-desde').value = d;
+      $('#sim-hasta').value = h;
+      simularObra();
+    });
+  });
+  async function simularObra() {
+    let d = Math.max(0, Math.min(172.4, Number($('#sim-desde').value) || 0));
+    let h = Math.max(0, Math.min(172.4, Number($('#sim-hasta').value) || 172.4));
+    if (d > h) { const tmp = d; d = h; h = tmp; }
+    if (h - d < 0.5) h = Math.min(172.4, d + 0.5);
+    const r = Math.max(1, Math.min(50, Math.round(Number($('#sim-radio').value) || 10)));
+    $('#sim-desde').value = d; $('#sim-hasta').value = h; $('#sim-radio').value = r; $('#sim-radio-val').textContent = `${r} km`;
+    const vp = `desde_km:${d};hasta_km:${h};radio_km:${r}`;
+    const uRes = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:simulador_obra&outputFormat=application/json&srsName=EPSG:4326&viewparams=${encodeURIComponent(vp)}`;
+    const uEl = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:simulador_elementos&outputFormat=application/json&srsName=EPSG:4326&viewparams=${encodeURIComponent(vp)}`;
+    sel.clear();
+    msg(`Simulando tramo km ${d}–${h} (${r} km)…`);
+    try {
+      const [jRes, jEl] = await Promise.all([fetch(uRes).then((x) => x.json()), fetch(uEl).then((x) => x.json())]);
+      const fmt = new ol.format.GeoJSON();
+      const fRes = fmt.readFeatures(jRes, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
+      const fEl = fmt.readFeatures(jEl, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
+      if (!fRes.length) { msg('Sin resultados en la simulación'); return; }
+      const s = fRes[0].getProperties();
+      sel.addFeature(fRes[0]);
+      fEl.forEach((f) => sel.addFeature(f));
+      const ext = fRes[0].getGeometry().getExtent();
+      if (!ol.extent.isEmpty(ext)) map.getView().fit(ext, { maxZoom: 12, padding: [40, 40, 40, 40], duration: 300 });
+      const nfmt = (v) => Number(v || 0).toLocaleString('es-AR');
+      $('#sim-resumen').innerHTML = `<div class="sim-stats">
+        <div class="sim-stat"><span>Tramo RN 11</span><strong>${String(s.km_tramo).replace('.', ',')} km</strong></div>
+        <div class="sim-stat"><span>Área de influencia</span><strong>${nfmt(s.area_km2)} km²</strong></div>
+        <div class="sim-stat"><span>Población (Chaco)</span><strong>${nfmt(s.pob_chaco)} hab.</strong><span>${s.loc_chaco} localidades</span></div>
+        <div class="sim-stat"><span>Puentes en el tramo</span><strong>${s.puentes}</strong><span>Total c/otras prov.: ${nfmt(s.pob_total)}</span></div>
+      </div>`;
+      const cont = $('#res');
+      cont.innerHTML = `<p class="hint">Simulación km ${d}–${h} · radio ${r} km (buffer geodésico en PostGIS)</p>`;
+      ['Localidad', 'Puente'].forEach((cat) => {
+        const lista = fEl.filter((f) => f.get('categoria') === cat);
+        const grp = document.createElement('div');
+        grp.className = 'grp';
+        grp.innerHTML = `<h4>${cat === 'Localidad' ? 'Localidades abarcadas' : 'Puentes en el tramo'} (${lista.length})</h4>`;
+        lista.forEach((f) => {
+          const p = f.getProperties();
+          const det = document.createElement('details');
+          det.className = 'feat';
+          det.innerHTML = `<summary>${esc(p.nombre)}</summary><table><tr><td>detalle</td><td>${esc(p.detalle || '')}</td></tr></table>`;
+          det.addEventListener('toggle', () => {
+            if (!det.open || !f.getGeometry()) return;
+            const e2 = f.getGeometry().getExtent();
+            if (!ol.extent.isEmpty(e2)) map.getView().fit(e2, { maxZoom: 13, padding: [40, 40, 40, 40], duration: 300 });
+          });
+          grp.appendChild(det);
+        });
+        cont.appendChild(grp);
+      });
+      msg(`Simulación: ${nfmt(s.pob_chaco)} hab. (Chaco), ${s.puentes} puentes`);
+    } catch (err) {
+      msg('Error al simular la obra');
+      console.error(err);
+    }
+  }
+  const btnSim = $('#btn-simular');
+  if (btnSim) btnSim.addEventListener('click', simularObra);
 
   activar('nav');
   window.__tpi = { map, view, capas, CAPAS, TEMAS };

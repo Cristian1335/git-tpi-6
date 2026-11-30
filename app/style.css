@@ -24,6 +24,19 @@ h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)
 #res-loc .loc-ir:hover{background:var(--ac2)}
 #res-loc .loc-sub{display:block;font-size:11px;color:var(--mut)}
 #res-loc .loc-cerc{padding:2px 7px;font-size:11px;white-space:nowrap}
+#sim-sec{border:1px solid var(--ac);border-radius:8px;padding:8px 10px;margin:8px 0;background:var(--bg)}
+#sim-sec h2{margin-top:0;color:var(--ac)}
+.sim-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;color:var(--mut)}
+.sim-grid input{display:block;width:100%;margin-top:2px;padding:4px 6px;font:inherit;font-size:13px;border:1px solid var(--ln);border-radius:6px;background:var(--pan);color:var(--tx)}
+.sim-presets{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.sim-presets button{padding:2px 7px;font-size:11px}
+.sim-rad{display:block;font-size:12px;color:var(--mut);margin:6px 0}
+.sim-rad input{display:block;width:100%;margin-top:4px}
+.sim-go{width:100%;margin-top:4px}
+.sim-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.sim-stat{background:var(--pan);border:1px solid var(--ln);border-radius:6px;padding:6px 8px}
+.sim-stat span{display:block;font-size:11px;color:var(--mut)}
+.sim-stat strong{font-size:14px;color:var(--tx)}
 #capas{margin:0;padding:0}
 .tema{border:1px solid var(--ln);border-radius:6px;margin:6px 0;background:var(--bg)}
 .tema>summary{cursor:pointer;padding:6px 8px;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:6px;list-style:none}

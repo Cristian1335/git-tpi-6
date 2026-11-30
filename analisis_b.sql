@@ -8,6 +8,16 @@ where r.nro_ruta='11' and r.administra='Nacional' and st_intersects(r.geom,ch.ge
 group by ch.geom;
 create index on analisis.r11_chaco using gist(geom);
 
+-- línea única ordenada de sur a norte (para simulador de tramos y recorrido)
+drop table if exists analisis.r11_linea;
+create table analisis.r11_linea as
+with m as (select st_linemerge(geom) g from analisis.r11_chaco)
+select 1 as id,
+  (case when st_y(st_startpoint(g)) > st_y(st_endpoint(g)) then st_reverse(g) else g end)::geometry(LineString,4326) as geom,
+  round((st_length(g::geography)/1000)::numeric, 3) as total_km
+from m;
+create index on analisis.r11_linea using gist(geom);
+
 -- buffers excluyentes (geography -> metros reales)
 drop table if exists analisis.r11_buffers;
 create table analisis.r11_buffers as

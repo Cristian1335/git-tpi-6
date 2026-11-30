@@ -137,6 +137,52 @@ pub_vista ign cercania '
   </metadata>
 </featureType>'
 
+pub_vista analisis simulador_obra '
+<featureType>
+  <name>simulador_obra</name>
+  <nativeName>simulador_obra</nativeName>
+  <title>Simulador de obra RN11 (resumen y buffer)</title>
+  <srs>EPSG:4326</srs>
+  <enabled>true</enabled>
+  <metadata>
+    <entry key="JDBC_VIRTUAL_TABLE">
+      <virtualTable>
+        <name>simulador_obra</name>
+        <sql>with t as (select st_linesubstring(l.geom, greatest(0.0, least(1.0, least(%desde_km%, %hasta_km%) / l.total_km)), greatest(0.0, least(1.0, greatest(%desde_km%, %hasta_km%) / l.total_km))) tr from analisis.r11_linea l), b as (select tr, st_buffer(tr::geography, %radio_km% * 1000, &apos;quad_segs=32&apos;)::geometry buf from t) select 1 as id, round((st_length(tr::geography)/1000)::numeric, 1) as km_tramo, round((st_area(buf::geography)/1000000)::numeric, 1) as area_km2, (select count(*) from ign.localidades l where l.provincia = &apos;Chaco&apos; and st_intersects(b.buf, l.geom)) as loc_chaco, (select coalesce(sum(l.canthab), 0) from ign.localidades l where l.provincia = &apos;Chaco&apos; and st_intersects(b.buf, l.geom)) as pob_chaco, (select count(*) from ign.localidades l where st_intersects(b.buf, l.geom)) as loc_total, (select coalesce(sum(l.canthab), 0) from ign.localidades l where st_intersects(b.buf, l.geom)) as pob_total, (select count(*) from analisis.r11_puentes p where st_dwithin(p.geom::geography, b.tr::geography, 500)) as puentes, st_multi(buf)::geometry(MultiPolygon,4326) as geom from b</sql>
+        <escapeSql>false</escapeSql>
+        <keyColumn>id</keyColumn>
+        <geometry><name>geom</name><type>MultiPolygon</type><srid>4326</srid></geometry>
+        <parameter><name>desde_km</name><defaultValue>0</defaultValue><regexpValidator>^[0-9]+(\.[0-9]+)?$</regexpValidator></parameter>
+        <parameter><name>hasta_km</name><defaultValue>172.4</defaultValue><regexpValidator>^[0-9]+(\.[0-9]+)?$</regexpValidator></parameter>
+        <parameter><name>radio_km</name><defaultValue>10</defaultValue><regexpValidator>^([1-9]|[1-4][0-9]|50)$</regexpValidator></parameter>
+      </virtualTable>
+    </entry>
+  </metadata>
+</featureType>'
+
+pub_vista analisis simulador_elementos '
+<featureType>
+  <name>simulador_elementos</name>
+  <nativeName>simulador_elementos</nativeName>
+  <title>Simulador de obra RN11 (elementos afectados)</title>
+  <srs>EPSG:4326</srs>
+  <enabled>true</enabled>
+  <metadata>
+    <entry key="JDBC_VIRTUAL_TABLE">
+      <virtualTable>
+        <name>simulador_elementos</name>
+        <sql>with l0 as (select geom, total_km from analisis.r11_linea), t as (select st_linesubstring(l0.geom, greatest(0.0, least(1.0, least(%desde_km%, %hasta_km%) / l0.total_km)), greatest(0.0, least(1.0, greatest(%desde_km%, %hasta_km%) / l0.total_km))) tr, l0.geom full_g, l0.total_km from l0), b as (select tr, full_g, total_km, st_buffer(tr::geography, %radio_km% * 1000, &apos;quad_segs=32&apos;)::geometry buf from t) select id, categoria, nombre, detalle, orden, geom from (select &apos;tramo_1&apos; as id, &apos;Tramo&apos; as categoria, &apos;Tramo RN 11&apos; as nombre, round((st_length(b.tr::geography)/1000)::numeric, 1)::text || &apos; km&apos; as detalle, 0::numeric as orden, b.tr::geometry(Geometry,4326) as geom from b union all select &apos;loc_&apos; || l.gid, &apos;Localidad&apos;, l.nombre, coalesce(l.provincia, &apos;&apos;) || case when l.canthab &gt; 0 then &apos; - &apos; || l.canthab || &apos; hab.&apos; else &apos; - sin dato hab.&apos; end, (case when l.provincia = &apos;Chaco&apos; then 0 else 100000000 end) - coalesce(l.canthab, 0), st_pointonsurface(l.geom)::geometry(Geometry,4326) from ign.localidades l, b where st_intersects(b.buf, l.geom) union all select &apos;pue_&apos; || p.gid, &apos;Puente&apos;, coalesce(p.curso_agua, &apos;Arroyo s/n&apos;) || &apos; (&apos; || coalesce(p.localidad_cercana, &apos;&apos;) || &apos;)&apos;, &apos;km &apos; || round((st_linelocatepoint(b.full_g, p.geom) * b.total_km)::numeric, 1)::text || &apos; - &apos; || coalesce(p.material, &apos;&apos;), round((st_linelocatepoint(b.full_g, p.geom) * b.total_km)::numeric, 1), p.geom::geometry(Geometry,4326) from analisis.r11_puentes p, b where st_dwithin(p.geom::geography, b.tr::geography, 500)) u order by categoria, orden</sql>
+        <escapeSql>false</escapeSql>
+        <keyColumn>id</keyColumn>
+        <geometry><name>geom</name><type>Geometry</type><srid>4326</srid></geometry>
+        <parameter><name>desde_km</name><defaultValue>0</defaultValue><regexpValidator>^[0-9]+(\.[0-9]+)?$</regexpValidator></parameter>
+        <parameter><name>hasta_km</name><defaultValue>172.4</defaultValue><regexpValidator>^[0-9]+(\.[0-9]+)?$</regexpValidator></parameter>
+        <parameter><name>radio_km</name><defaultValue>10</defaultValue><regexpValidator>^([1-9]|[1-4][0-9]|50)$</regexpValidator></parameter>
+      </virtualTable>
+    </entry>
+  </metadata>
+</featureType>'
+
 # WFS transaccional (insertar features desde la app web)
 curl -s $A $J -X PUT $GS/services/wfs/workspaces/tpi/settings -d '{"wfs":{"serviceLevel":"TRANSACTIONAL","enabled":true}}' -o /dev/null -w "wfs-t: %{http_code}\n"
 

@@ -43,7 +43,7 @@ El profesor pidió sumar funciones. Hacerlas en este orden y probar cada una ant
       **Revisar:** si un usuario anónimo puede modificar otras capas (verificado: `*.*.w` restringido a `GROUP_ADMIN,ADMIN`; `tpi:provincias` responde `is read-only`).
 - [x] **4. Buscar localidad y consultar cercanía.**
       **Listo cuando:** "resistencia" encuentra y centra la localidad; la distancia usa metros reales.
-- [ ] **5. Simulador de obra.** Elegir un tramo de la RN11 y un radio de 1 a 50 km; mostrar área,
+- [x] **5. Simulador de obra.** Elegir un tramo de la RN11 y un radio de 1 a 50 km; mostrar área,
       localidades, población y puentes.
       **Listo cuando:** tramo completo con 10 km da 360.983 hab. de Chaco; con 20 km, 387.063;
       hay 21 puentes; un tramo parcial no supera al completo.
