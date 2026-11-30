@@ -81,6 +81,62 @@ pub ign veg_cultivos "Cultivos" tpi_ign_veg
 pub ign veg_hidrofila "Vegetación hidrófila" tpi_ign_veg
 pub ign veg_suelo_desnudo "Suelo desnudo" tpi_ign_veg
 
+# Vistas SQL parametrizadas (búsqueda sin acentos y cercanía en metros reales con geography)
+pub_vista() { # store nombre xml
+  code=$(curl -s $A -H 'Content-Type: application/xml; charset=utf-8' -X POST "$GS/workspaces/tpi/datastores/$1/featuretypes" -d "$3" -o /dev/null -w '%{http_code}')
+  if [ "$code" != "201" ]; then
+    code=$(curl -s $A -H 'Content-Type: application/xml; charset=utf-8' -X PUT "$GS/workspaces/tpi/datastores/$1/featuretypes/$2" -d "$3" -o /dev/null -w '%{http_code}')
+  fi
+  echo "vista $2: $code"
+}
+pub_vista ign buscar_localidades '
+<featureType>
+  <name>buscar_localidades</name>
+  <nativeName>buscar_localidades</nativeName>
+  <title>Búsqueda de localidades</title>
+  <srs>EPSG:4326</srs>
+  <nativeBoundingBox><minx>-73.6</minx><maxx>-53.6</maxx><miny>-55.1</miny><maxy>-21.8</maxy><crs>EPSG:4326</crs></nativeBoundingBox>
+  <latLonBoundingBox><minx>-73.6</minx><maxx>-53.6</maxx><miny>-55.1</miny><maxy>-21.8</maxy><crs>EPSG:4326</crs></latLonBoundingBox>
+  <enabled>true</enabled>
+  <metadata>
+    <entry key="JDBC_VIRTUAL_TABLE">
+      <virtualTable>
+        <name>buscar_localidades</name>
+        <sql>select gid, nombre, provincia, departamen, canthab, geom from ign.localidades where translate(lower(nombre), U&amp;&apos;\00e1\00e9\00ed\00f3\00fa\00fc\00f1\00c1\00c9\00cd\00d3\00da\00dc\00d1&apos;, &apos;aeiouunaeiouun&apos;) like &apos;%&apos; || translate(lower(&apos;%q%&apos;), U&amp;&apos;\00e1\00e9\00ed\00f3\00fa\00fc\00f1\00c1\00c9\00cd\00d3\00da\00dc\00d1&apos;, &apos;aeiouunaeiouun&apos;) || &apos;%&apos; order by (provincia = &apos;Chaco&apos;) desc, canthab desc nulls last, nombre limit 25</sql>
+        <escapeSql>false</escapeSql>
+        <keyColumn>gid</keyColumn>
+        <geometry><name>geom</name><type>MultiPoint</type><srid>4326</srid></geometry>
+        <parameter><name>q</name><defaultValue>Resistencia</defaultValue><regexpValidator>^[a-zA-Z0-9 áéíóúüñÁÉÍÓÚÜÑ\.\-]{1,60}$</regexpValidator></parameter>
+      </virtualTable>
+    </entry>
+  </metadata>
+</featureType>'
+
+pub_vista ign cercania '
+<featureType>
+  <name>cercania</name>
+  <nativeName>cercania</nativeName>
+  <title>Consulta de cercanía (metros reales)</title>
+  <srs>EPSG:4326</srs>
+  <nativeBoundingBox><minx>-73.6</minx><maxx>-53.6</maxx><miny>-55.1</miny><maxy>-21.8</maxy><crs>EPSG:4326</crs></nativeBoundingBox>
+  <latLonBoundingBox><minx>-73.6</minx><maxx>-53.6</maxx><miny>-55.1</miny><maxy>-21.8</maxy><crs>EPSG:4326</crs></latLonBoundingBox>
+  <enabled>true</enabled>
+  <metadata>
+    <entry key="JDBC_VIRTUAL_TABLE">
+      <virtualTable>
+        <name>cercania</name>
+        <sql>with pt as (select ST_SetSRID(ST_MakePoint(%lon%, %lat%), 4326)::geography g) select id, categoria, nombre, detalle, dist_m, geom from (select &apos;loc_&apos; || gid as id, &apos;Localidad&apos; as categoria, nombre, coalesce(provincia, &apos;&apos;) || case when canthab &gt; 0 then &apos; · &apos; || canthab || &apos; hab.&apos; else &apos;&apos; end as detalle, round(ST_Distance(l.geom::geography, pt.g)::numeric) as dist_m, ST_PointOnSurface(l.geom) as geom from ign.localidades l, pt where ST_DWithin(l.geom::geography, pt.g, %radio_m%) union all select &apos;pue_&apos; || gid as id, &apos;Puente&apos; as categoria, coalesce(nombre, tipo, &apos;Puente #&apos; || gid) as nombre, coalesce(material, &apos;&apos;) as detalle, round(ST_Distance(p.geom::geography, pt.g)::numeric) as dist_m, ST_PointOnSurface(p.geom) as geom from ign.puente_red_vial_puntos p, pt where ST_DWithin(p.geom::geography, pt.g, %radio_m%)) u order by dist_m asc limit 100</sql>
+        <escapeSql>false</escapeSql>
+        <keyColumn>id</keyColumn>
+        <geometry><name>geom</name><type>Point</type><srid>4326</srid></geometry>
+        <parameter><name>lon</name><defaultValue>-58.9867</defaultValue><regexpValidator>^-?[0-9]+(\.[0-9]+)?$</regexpValidator></parameter>
+        <parameter><name>lat</name><defaultValue>-27.4514</defaultValue><regexpValidator>^-?[0-9]+(\.[0-9]+)?$</regexpValidator></parameter>
+        <parameter><name>radio_m</name><defaultValue>15000</defaultValue><regexpValidator>^[0-9]{2,6}$</regexpValidator></parameter>
+      </virtualTable>
+    </entry>
+  </metadata>
+</featureType>'
+
 # WFS transaccional (insertar features desde la app web)
 curl -s $A $J -X PUT $GS/services/wfs/workspaces/tpi/settings -d '{"wfs":{"serviceLevel":"TRANSACTIONAL","enabled":true}}' -o /dev/null -w "wfs-t: %{http_code}\n"
 

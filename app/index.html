@@ -16,12 +16,25 @@
     <button data-tool="punto" title="Consulta gráfica por punto">Consulta punto</button>
     <button data-tool="rect" title="Consulta gráfica por rectángulo">Consulta rectángulo</button>
     <button data-tool="medir" title="Medir distancias">Medir</button>
+    <button data-tool="cercania" title="Consultar cercanía en metros reales haciendo clic en el mapa">Cercanía</button>
     <button data-tool="agregar" title="Agregar un elemento nuevo">Agregar elemento</button>
     <button id="limpiar" title="Limpiar selección y mediciones">Limpiar</button>
   </nav>
 </header>
 <main>
   <aside id="panel">
+    <section id="buscador">
+      <h2>Buscar localidad y cercanía</h2>
+      <form id="frm-buscar" class="fila-busq">
+        <input type="search" id="buscar-loc" placeholder="Ej: Resistencia, Saenz Pena…" aria-label="Buscar localidad">
+        <button type="submit" id="btn-buscar">Buscar</button>
+      </form>
+      <div class="fila-cerc">
+        <label for="radio-cerc">Radio cercanía (km)</label>
+        <input type="number" id="radio-cerc" min="1" max="100" step="1" value="15">
+      </div>
+      <ul id="res-loc"></ul>
+    </section>
     <section>
       <h2>Capas</h2>
       <label class="base"><input type="checkbox" id="chk-base" checked> Mapa base (OpenStreetMap)</label>

@@ -69,6 +69,19 @@ rect=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode versi
   --data-urlencode typeNames=tpi:localidades --data-urlencode outputFormat=application/json \
   --data-urlencode "cql_filter=BBOX(geom,-59.1,-27.5,-58.9,-27.3,'EPSG:4326')")
 contiene "WFS por rectangulo encuentra Resistencia" 'Resistencia' "$rect"
+busq1=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:buscar_localidades --data-urlencode outputFormat=application/json \
+  --data-urlencode "viewparams=q:resistencia")
+contiene "WFS buscar_localidades encuentra Resistencia" '"nombre":"Resistencia"' "$busq1"
+busq2=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:buscar_localidades --data-urlencode outputFormat=application/json \
+  --data-urlencode "viewparams=q:saenz pena")
+contiene "WFS buscar_localidades sin acento encuentra Saenz Pena" 'Sáenz Peña' "$busq2"
+cerc=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:cercania --data-urlencode outputFormat=application/json \
+  --data-urlencode "viewparams=lon:-58.9867;lat:-27.4514;radio_m:15000")
+contiene "WFS cercania (15 km) devuelve Resistencia con dist_m" '"dist_m":' "$cerc"
+contiene "WFS cercania (15 km) incluye puentes cercanos" '"categoria":"Puente"' "$cerc"
 
 echo "== Visor"
 for f in "" app.js style.css lib/ol.js; do

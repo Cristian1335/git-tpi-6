@@ -216,10 +216,10 @@
     if (t === 'medir') { prepararMedicion(); }
     if (t === 'agregar') { prepararAlta(); }
     if (interaccion) map.addInteraction(interaccion);
-    msg({ nav: '', punto: 'Hacé clic sobre el mapa', rect: 'Mantené apretado y arrastrá para dibujar el rectángulo', medir: 'Clic para cada vértice, doble clic para terminar', agregar: 'Elegí la geometría y dibujá' }[t]);
+    msg({ nav: '', punto: 'Hacé clic sobre el mapa', rect: 'Mantené apretado y arrastrá para dibujar el rectángulo', medir: 'Clic para cada vértice, doble clic para terminar', cercania: 'Hacé clic en el mapa para consultar cercanía en metros reales', agregar: 'Elegí la geometría y dibujá' }[t]);
   }
   botones.forEach((b) => b.addEventListener('click', () => activar(b.dataset.tool)));
-  $('#limpiar').addEventListener('click', () => { sel.clear(); med.clear(); limpiarEdicionGeom(); editando = null; $('#res').innerHTML = '<p class="hint">Sin resultados.</p>'; document.querySelectorAll('.medida').forEach((e) => e.remove()); msg(''); });
+  $('#limpiar').addEventListener('click', () => { sel.clear(); med.clear(); limpiarEdicionGeom(); editando = null; $('#res').innerHTML = '<p class="hint">Sin resultados.</p>'; const rl = $('#res-loc'); if (rl) rl.innerHTML = ''; document.querySelectorAll('.medida').forEach((e) => e.remove()); msg(''); });
 
   // ---- selector de capa a consultar ----
   const selConsulta = $('#capa-consulta');
@@ -248,6 +248,11 @@
     return m ? `EPSG:${m[1]}` : def;
   }
   map.on('singleclick', async (ev) => {
+    if (herramienta === 'cercania') {
+      const [lon, lat] = ol.proj.toLonLat(ev.coordinate);
+      consultarCercania(lon, lat);
+      return;
+    }
     if (herramienta !== 'punto') return;
     const objetivos = capasAConsultar();
     if (!objetivos.length) { msg('No hay capas activas'); return; }
@@ -503,6 +508,128 @@
     } catch (err) { msg('Error de red al borrar'); console.error(err); }
     borrando = null;
   });
+
+  // ---- buscar localidad y consultar cercanía (WFS + PostGIS geography) ----
+  function limpiarTextoBusq(v) {
+    return norm(v).replace(/[^a-z0-9 .\-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  }
+  function radioCercaniaKm() {
+    const inp = $('#radio-cerc');
+    const km = Math.max(1, Math.min(100, Number(inp ? inp.value : 15) || 15));
+    if (inp) inp.value = km;
+    return km;
+  }
+  async function buscarLocalidad(texto) {
+    const q = limpiarTextoBusq(texto);
+    const ul = $('#res-loc');
+    if (!q) { if (ul) ul.innerHTML = ''; return; }
+    msg('Buscando localidades…');
+    const vp = `q:${q}`;
+    const u = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:buscar_localidades&outputFormat=application/json&srsName=EPSG:4326&viewparams=${encodeURIComponent(vp)}`;
+    try {
+      const j = await (await fetch(u)).json();
+      const feats = new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
+      ul.innerHTML = '';
+      if (!feats.length) {
+        ul.innerHTML = '<li class="hint">Sin localidades encontradas.</li>';
+        msg('Sin resultados');
+        return;
+      }
+      feats.forEach((f) => {
+        const p = f.getProperties();
+        const li = document.createElement('li');
+        const hab = p.canthab > 0 ? ` · ${Number(p.canthab).toLocaleString('es-AR')} hab.` : '';
+        li.innerHTML = `<button type="button" class="loc-ir"><strong>${esc(p.nombre)}</strong><span class="loc-sub">${esc(p.provincia || '')}${hab}</span></button><button type="button" class="loc-cerc" title="Consultar elementos cercanos en metros reales">Cercanos</button>`;
+        const ir = () => {
+          sel.clear();
+          sel.addFeature(f);
+          const ext = f.getGeometry().getExtent();
+          if (!ol.extent.isEmpty(ext)) map.getView().fit(ext, { maxZoom: 12, padding: [50, 50, 50, 50], duration: 300 });
+          msg(`${p.nombre}${p.provincia ? ' (' + p.provincia + ')' : ''}`);
+        };
+        li.querySelector('.loc-ir').addEventListener('click', ir);
+        li.querySelector('.loc-cerc').addEventListener('click', () => {
+          const c = ol.extent.getCenter(f.getGeometry().getExtent());
+          const [lon, lat] = ol.proj.toLonLat(c);
+          consultarCercania(lon, lat, p.nombre);
+        });
+        ul.appendChild(li);
+      });
+      // Centrar automáticamente en la primera coincidencia
+      const first = feats[0];
+      sel.clear();
+      sel.addFeature(first);
+      const ext0 = first.getGeometry().getExtent();
+      if (!ol.extent.isEmpty(ext0)) map.getView().fit(ext0, { maxZoom: 12, padding: [50, 50, 50, 50], duration: 300 });
+      msg(`${feats.length} localidad(es) encontrada(s)`);
+    } catch (err) {
+      msg('Error al buscar localidades');
+      console.error(err);
+    }
+  }
+  async function consultarCercania(lon, lat, etiqueta) {
+    const km = radioCercaniaKm();
+    const radioM = Math.round(km * 1000);
+    sel.clear();
+    msg(`Consultando cercanía (${km} km)…`);
+    const circ = ol.geom.Polygon.circular([lon, lat], radioM, 64).transform('EPSG:4326', view.getProjection());
+    sel.addFeature(new ol.Feature(circ));
+    map.getView().fit(circ.getExtent(), { maxZoom: 14, padding: [40, 40, 40, 40], duration: 300 });
+    const vp = `lon:${lon.toFixed(6)};lat:${lat.toFixed(6)};radio_m:${radioM}`;
+    const u = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:cercania&outputFormat=application/json&srsName=EPSG:4326&viewparams=${encodeURIComponent(vp)}`;
+    try {
+      const j = await (await fetch(u)).json();
+      const feats = new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
+      const cont = $('#res');
+      cont.innerHTML = '';
+      if (!feats.length) {
+        cont.innerHTML = `<p class="hint">Sin elementos a menos de ${km} km.</p>`;
+        msg(`0 elementos en ${km} km`);
+        return;
+      }
+      const porCat = {};
+      feats.forEach((f) => {
+        sel.addFeature(f);
+        const cat = f.get('categoria') || 'Elemento';
+        (porCat[cat] = porCat[cat] || []).push(f);
+      });
+      const titulo = etiqueta ? `Cercanía a ${etiqueta} (${km} km)` : `Cercanía (${km} km)`;
+      const h = document.createElement('p');
+      h.className = 'hint';
+      h.textContent = `${titulo} — distancias geodésicas (metros reales)`;
+      cont.appendChild(h);
+      Object.keys(porCat).forEach((cat) => {
+        const d = document.createElement('div');
+        d.className = 'grp';
+        d.innerHTML = `<h4>${esc(cat)} (${porCat[cat].length})</h4>`;
+        porCat[cat].forEach((f) => {
+          const p = f.getProperties();
+          const det = document.createElement('details');
+          det.className = 'feat';
+          const distTxt = formatear(Number(p.dist_m || 0));
+          det.innerHTML = `<summary>${esc(p.nombre)} · ${esc(distTxt)}</summary><table><tr><td>distancia</td><td>${esc(distTxt)} (${esc(p.dist_m)} m)</td></tr>${p.detalle ? `<tr><td>detalle</td><td>${esc(p.detalle)}</td></tr>` : ''}</table>`;
+          det.addEventListener('toggle', () => {
+            if (!det.open || !f.getGeometry()) return;
+            const ext = f.getGeometry().getExtent();
+            if (!ol.extent.isEmpty(ext)) map.getView().fit(ext, { maxZoom: 13, padding: [40, 40, 40, 40], duration: 300 });
+          });
+          d.appendChild(det);
+        });
+        cont.appendChild(d);
+      });
+      msg(`${feats.length} elemento(s) a ≤ ${km} km`);
+    } catch (err) {
+      msg('Error al consultar cercanía');
+      console.error(err);
+    }
+  }
+  const frmBuscar = $('#frm-buscar');
+  if (frmBuscar) {
+    frmBuscar.addEventListener('submit', (e) => {
+      e.preventDefault();
+      buscarLocalidad($('#buscar-loc').value);
+    });
+  }
 
   activar('nav');
   window.__tpi = { map, view, capas, CAPAS, TEMAS };

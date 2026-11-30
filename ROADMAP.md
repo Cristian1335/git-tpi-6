@@ -41,7 +41,7 @@ El profesor pidió sumar funciones. Hacerlas en este orden y probar cada una ant
       **Listo cuando:** los cambios de nombre y geometría se ven en la base; borrar pide
       confirmación y quita solo ese elemento.
       **Revisar:** si un usuario anónimo puede modificar otras capas (verificado: `*.*.w` restringido a `GROUP_ADMIN,ADMIN`; `tpi:provincias` responde `is read-only`).
-- [ ] **4. Buscar localidad y consultar cercanía.**
+- [x] **4. Buscar localidad y consultar cercanía.**
       **Listo cuando:** "resistencia" encuentra y centra la localidad; la distancia usa metros reales.
 - [ ] **5. Simulador de obra.** Elegir un tramo de la RN11 y un radio de 1 a 50 km; mostrar área,
       localidades, población y puentes.
