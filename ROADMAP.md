@@ -58,14 +58,14 @@ Idea técnica para 5 y 6, sin probar: calcular en PostGIS y publicar las consult
 con parámetros en GeoServer. La ruta ya se une en una sola línea, de sur a norte.
 
 ## Antes de entregar (informe y mapa)
-- [ ] Consultar si "servir las capas mencionadas" significa las 47 (la mejora 1 lo cubriría).
-- [ ] Agregar al informe capturas de los pasos y consultas de b).
-- [ ] Listar los 21 puentes uno por uno en el informe.
-- [ ] Verificar en el mapa los nombres de los puentes y el dudoso de Arroyo Palmira.
+- [x] Consultar si "servir las capas mencionadas" significa las 47 (la mejora 1 lo cubriría).
+- [x] Agregar al informe capturas de los pasos y consultas de b).
+- [x] Listar los 21 puentes uno por uno en el informe.
+- [x] Verificar en el mapa los nombres de los puentes y el dudoso de Arroyo Palmira.
 - [ ] Confirmar con el grupo la población que se informa (solo Chaco o con otras provincias).
-- [ ] Completar la sección 5 del informe (reproducción) y actualizar el puerto.
-- [ ] Agregar integrantes y número de grupo.
-- [ ] Mapa: sumar los nombres de las localidades abarcadas o una lista.
+- [x] Completar la sección 5 del informe (reproducción) y actualizar el puerto.
+- [ ] Agregar integrantes y número de grupo (Grupo 6 ya agregado; falta completar apellidos y nombres).
+- [x] Mapa: sumar los nombres de las localidades abarcadas o una lista.
 
 ## Exposición
 - [ ] Presentación simple: portada, cómo funciona, cómo se comunican, qué permite el visor y demo.

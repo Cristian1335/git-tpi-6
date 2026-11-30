@@ -127,7 +127,7 @@ l2 = QgsPalLayerSettings(); l2.fieldName = '"nombre"'; l2.isExpression = True; l
 l2.placement = QgsPalLayerSettings.Placement.OverPoint; l2.dist = 1.2
 l2.quadOffset = QgsPalLayerSettings.QuadrantPosition.QuadrantRight
 ll = QgsRuleBasedLabeling(QgsRuleBasedLabeling.Rule(None))
-ll.rootRule().appendChild(QgsRuleBasedLabeling.Rule(l1, 0, 0, afect + ' AND "canthab" >= 5000 AND "provincia" = \'Chaco\''))
+ll.rootRule().appendChild(QgsRuleBasedLabeling.Rule(l1, 0, 0, afect + ' AND "canthab" >= 500 AND "provincia" = \'Chaco\''))
 ll.rootRule().appendChild(QgsRuleBasedLabeling.Rule(l2, 0, 0, 'NOT ' + afect + ' AND "canthab" > 100000'))
 loc.setLabeling(ll); loc.setLabelsEnabled(True)
 
@@ -219,16 +219,16 @@ etiqueta('Ubicación en Argentina', 104, 274, 32, 4, 6.2, True, '#444444', Qt.Al
 
 # ---------------- datos clave ----------------
 cuadro = ('DATOS CLAVE\n'
- 'Traza en la provincia: 172,4 km (calzada simple, asfalto).\n'
- 'Población hasta 10 km: 360.983 hab. (21 localidades).\n'
- 'Población de 10 a 20 km: 26.080 hab. (15 localidades).\n'
+ 'Traza en Chaco: 172,4 km (calzada simple, asfalto).\n'
+ 'Población 0–10 km: 360.983 hab. (21 localidades).\n'
+ 'Población 10–20 km: 26.080 hab. (15 localidades).\n'
  'Puentes sobre la traza: 21.\n\n'
- 'LOCALIDADES MÁS POBLADAS\n'
- 'Hasta 10 km: Resistencia (274.490), Barranqueras (50.738), Fontana (26.745), Margarita Belén (4.591).\n'
- 'De 10 a 20 km: La Leonesa (8.420), Puerto Tirol (7.855), Las Palmas (5.434).')
-etiqueta(cuadro, 142, 209, 60, 74, 6.4, False, '#1a1a1a')
+ 'LOCALIDADES ABARCADAS (CHACO)\n'
+ 'Hasta 10 km: Resistencia (274.490), Barranqueras (50.738), Fontana (26.745), Margarita Belén (4.591), Basail (1.960), Colonia Benítez (1.928), Puerto Eva Perón (531), Campo Las Palmas del Chaco Austral, Col. Cabral Cué, Col. Fiorencia, Col. Palmira, El Retiro, Lapacho, Loma Alta, Los Palmares, Playa Ford, Rincón de Luna, Tacuari y 3 s/n.\n'
+ 'De 10 a 20 km: La Leonesa (8.420), Puerto Tirol (7.855), Las Palmas (5.434), General Vedia (1.840), Puerto Bermejo Nuevo (1.503), Selvas del Río de Oro (502), Col. Báranda (391), Col. Popular (135), Campo Bravo, Campo J. Billerio, Campo Varela, Col. Cancha Larga, Col. El Fiscal, Col. Las Mercedes y La Pelegrina.')
+etiqueta(cuadro, 142, 209, 60, 75, 5.7, False, '#1a1a1a')
 pie = ('Fuente: IGN, SIG 250 (2011); población según el campo CantHab de la capa Localidades. Sólo localidades de Chaco; la ciudad de Corrientes '
-       '(316.782 hab.) cae en la franja de 10 a 20 km pero pertenece a otra provincia. Elaboración propia con PostGIS y QGIS. '
+       '(316.782 hab.) cae en la franja de 10 a 20 km pero pertenece a otra provincia. Elaboración propia (Grupo 6) con PostGIS y QGIS. '
        'Proyección: POSGAR 2007 / Argentina faja 5 (EPSG:5347). Grilla en grados (WGS84). Sistemas de Información Geográfica – UTN FRRe – 2026.')
 etiqueta(pie, 8, 286, 194, 8, 5.8, False, '#555555')
 
