@@ -62,9 +62,9 @@ con parámetros en GeoServer. La ruta ya se une en una sola línea, de sur a nor
 - [x] Agregar al informe capturas de los pasos y consultas de b).
 - [x] Listar los 21 puentes uno por uno en el informe.
 - [x] Verificar en el mapa los nombres de los puentes y el dudoso de Arroyo Palmira.
-- [ ] Confirmar con el grupo la población que se informa (solo Chaco o con otras provincias).
+- [x] Confirmar con el grupo la población que se informa (solo Chaco o con otras provincias) — confirmado: solo Chaco (360.983 y 26.080 hab.).
 - [x] Completar la sección 5 del informe (reproducción) y actualizar el puerto.
-- [ ] Agregar integrantes y número de grupo (Grupo 6 ya agregado; falta completar apellidos y nombres).
+- [x] Agregar integrantes y número de grupo (Grupo 6: Suearez Zeniquel, Scacciaferro Wyss, Figueroa).
 - [x] Mapa: sumar los nombres de las localidades abarcadas o una lista.
 
 ## Exposición
